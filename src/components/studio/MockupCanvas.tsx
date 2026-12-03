@@ -1,0 +1,659 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlignCenter,
+  ArrowDownToLine,
+  Bold,
+  Copy,
+  Flame,
+  ImagePlus,
+  Layers,
+  Minus,
+  Plus,
+  Repeat,
+  RotateCw,
+  ShoppingBag,
+  Snowflake,
+  Trash2,
+  Type,
+} from "lucide-react";
+import { getProduct, mockupProductMap, printMethods, type MockupKind, type PrintMethodId } from "@/data/products";
+import { calculateQuote } from "@/lib/pricing";
+import { cn, faNum, toEnDigits, toman, uid } from "@/lib/format";
+import { useQuoteStore } from "@/store/useQuoteStore";
+import { isDark, ShapeBase, ShapeOverlay, shapes } from "./productShapes";
+
+export interface IncomingDesign {
+  image: string;
+  title: string;
+  nonce: number;
+}
+
+type Layer =
+  | { id: string; type: "image"; src: string; name: string; x: number; y: number; w: number; h: number; rot: number }
+  | { id: string; type: "text"; text: string; font: string; color: string; size: number; bold: boolean; x: number; y: number; rot: number };
+
+const fonts = [
+  { id: "vazir", name: "وزیرمتن", css: "var(--font-vazirmatn), Tahoma, sans-serif" },
+  { id: "lalezar", name: "لاله‌زار", css: "var(--font-lalezar), Tahoma, sans-serif" },
+  { id: "naskh", name: "نسخ", css: "var(--font-naskh), serif" },
+  { id: "nastaliq", name: "نستعلیق", css: "var(--font-nastaliq), serif" },
+];
+
+const kinds: MockupKind[] = ["tshirt", "mug", "magic-mug", "flag", "lanyard", "cap"];
+
+function textBox(l: Extract<Layer, { type: "text" }>) {
+  return { w: Math.max(24, l.text.length * l.size * 0.56), h: l.size * 1.45 };
+}
+
+function layerBox(l: Layer) {
+  return l.type === "image" ? { w: l.w, h: l.h } : textBox(l);
+}
+
+type DragState = {
+  mode: "move" | "scale" | "rotate";
+  id: string;
+  start: { x: number; y: number };
+  orig: Layer;
+};
+
+export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const drag = useRef<DragState | null>(null);
+  const heatAnim = useRef<number | undefined>(undefined);
+  const [kind, setKind] = useState<MockupKind>("tshirt");
+  const [colors, setColors] = useState<Record<MockupKind, string>>(() =>
+    Object.fromEntries(kinds.map((k) => [k, shapes[k].defaultColor])) as Record<MockupKind, string>,
+  );
+  const [layers, setLayers] = useState<Layer[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [heat, setHeat] = useState(1);
+  const [repeat, setRepeat] = useState(true);
+  const [qty, setQty] = useState(50);
+  const [rush, setRush] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const shape = shapes[kind];
+  const color = colors[kind];
+  const sel = layers.find((l) => l.id === selected) ?? null;
+  const svgUid = "mk";
+
+  // تنظیم حالت ماگ جادویی: پیش‌فرض سرد
+  useEffect(() => {
+    window.cancelAnimationFrame(heatAnim.current ?? 0);
+    setHeat(kind === "magic-mug" ? 0 : 1);
+  }, [kind]);
+
+  const addImageLayer = useCallback(
+    (src: string, name: string) => {
+      const img = new Image();
+      img.onload = () => {
+        const a = shapes[kind].area;
+        const aspect = img.naturalWidth / Math.max(1, img.naturalHeight) || 1;
+        let w = a.w * 0.8;
+        let h = w / aspect;
+        if (h > a.h * 0.8) {
+          h = a.h * 0.8;
+          w = h * aspect;
+        }
+        if (kind === "lanyard") {
+          h = a.h * 0.8;
+          w = h * aspect;
+        }
+        const layer: Layer = { id: uid("img"), type: "image", src, name, x: a.x + a.w / 2, y: a.y + a.h / 2, w, h, rot: 0 };
+        setLayers((ls) => [...ls, layer]);
+        setSelected(layer.id);
+      };
+      img.onerror = () => setUploadError("فایل تصویر قابل خواندن نیست.");
+      img.src = src;
+    },
+    [kind],
+  );
+
+  // دریافت طرح از تولیدکننده AI
+  useEffect(() => {
+    if (incoming) addImageLayer(incoming.image, incoming.title);
+    // فقط هنگام رسیدن طرح جدید
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming?.nonce]);
+
+  const toSvg = (e: { clientX: number; clientY: number }) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  };
+
+  const startDrag = (e: React.PointerEvent, id: string, mode: DragState["mode"]) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const layer = layers.find((l) => l.id === id);
+    if (!layer) return;
+    setSelected(id);
+    drag.current = { mode, id, start: toSvg(e), orig: layer };
+    svgRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const p = toSvg(e);
+    const o = d.orig;
+    setLayers((ls) =>
+      ls.map((l) => {
+        if (l.id !== d.id) return l;
+        if (d.mode === "move") {
+          return { ...l, x: Math.round(o.x + p.x - d.start.x), y: Math.round(o.y + p.y - d.start.y) };
+        }
+        if (d.mode === "rotate") {
+          const ang = (Math.atan2(p.y - o.y, p.x - o.x) * 180) / Math.PI + 90;
+          const snapped = Math.abs(ang % 45) < 4 ? Math.round(ang / 45) * 45 : ang;
+          return { ...l, rot: Math.round(snapped) };
+        }
+        const d0 = Math.hypot(d.start.x - o.x, d.start.y - o.y) || 1;
+        const ratio = Math.max(0.1, Math.min(6, Math.hypot(p.x - o.x, p.y - o.y) / d0));
+        if (o.type === "image" && l.type === "image") return { ...l, w: Math.max(12, o.w * ratio), h: Math.max(12, o.h * ratio) };
+        if (o.type === "text" && l.type === "text") return { ...l, size: Math.round(Math.max(8, Math.min(140, o.size * ratio))) };
+        return l;
+      }),
+    );
+  };
+
+  const endDrag = (e: React.PointerEvent) => {
+    if (drag.current) svgRef.current?.releasePointerCapture(e.pointerId);
+    drag.current = null;
+  };
+
+  const update = (id: string, patch: Partial<Layer>) => setLayers((ls) => ls.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)));
+  const remove = (id: string) => {
+    setLayers((ls) => ls.filter((l) => l.id !== id));
+    setSelected(null);
+  };
+  const duplicate = (id: string) => {
+    const l = layers.find((x) => x.id === id);
+    if (!l) return;
+    const copy = { ...l, id: uid(l.type), x: l.x + 14, y: l.y + 14 } as Layer;
+    setLayers((ls) => [...ls, copy]);
+    setSelected(copy.id);
+  };
+  const move = (id: string, dir: 1 | -1) =>
+    setLayers((ls) => {
+      const i = ls.findIndex((l) => l.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= ls.length) return ls;
+      const next = [...ls];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  const center = (id: string) => update(id, { x: shape.area.x + shape.area.w / 2, y: shape.area.y + shape.area.h / 2 });
+
+  const addText = () => {
+    const a = shape.area;
+    const layer: Layer = {
+      id: uid("txt"),
+      type: "text",
+      text: "چاپی نیک",
+      font: "lalezar",
+      color: isDark(color) ? "#ffffff" : "#0e1118",
+      size: kind === "lanyard" ? 22 : 30,
+      bold: false,
+      x: a.x + a.w / 2,
+      y: a.y + a.h / 2,
+      rot: 0,
+    };
+    setLayers((ls) => [...ls, layer]);
+    setSelected(layer.id);
+  };
+
+  const onFile = (file: File | undefined) => {
+    setUploadError(null);
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) return setUploadError("فقط فایل‌های PNG، JPG، WEBP و SVG پشتیبانی می‌شوند.");
+    if (file.size > 10 * 1024 * 1024) return setUploadError("حجم فایل باید کمتر از ۱۰ مگابایت باشد.");
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" && addImageLayer(reader.result, file.name);
+    reader.readAsDataURL(file);
+  };
+
+  const animateHeat = (target: 0 | 1) => {
+    window.cancelAnimationFrame(heatAnim.current ?? 0);
+    const from = heat;
+    const start = performance.now();
+    const dur = target === 1 ? 2600 : 1800;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / dur);
+      const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      setHeat(from + (target - from) * eased);
+      if (k < 1) heatAnim.current = window.requestAnimationFrame(tick);
+    };
+    heatAnim.current = window.requestAnimationFrame(tick);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!sel) return;
+    const step = e.shiftKey ? 10 : 2;
+    const map: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (map[e.key]) {
+      e.preventDefault();
+      update(sel.id, { x: sel.x + map[e.key][0], y: sel.y + map[e.key][1] });
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      remove(sel.id);
+    }
+  };
+
+  /** خروجی PNG از موکاپ (بدون دستگیره‌ها) */
+  const exportImage = useCallback(async (size = 360, type: "image/png" | "image/jpeg" = "image/jpeg"): Promise<string | null> => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.querySelectorAll("[data-ui]").forEach((n) => n.remove());
+    clone.setAttribute("width", String(size));
+    clone.setAttribute("height", String(size));
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const xml = new XMLSerializer().serializeToString(clone);
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+        if (!ctx) return resolve(null);
+        ctx.fillStyle = "#f2f3f6";
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+        try {
+          resolve(c.toDataURL(type, 0.86));
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }, []);
+
+  const download = async () => {
+    const data = await exportImage(1200, "image/png");
+    if (!data) return;
+    const a = document.createElement("a");
+    a.href = data;
+    a.download = `chapinik-mockup-${kind}.png`;
+    a.click();
+  };
+
+  // محاسبه قیمت سفارش طرح
+  const product = getProduct(mockupProductMap[kind]);
+  const hasImage = layers.some((l) => l.type === "image");
+  const method: PrintMethodId = useMemo(() => {
+    if (!product) return "sublimation";
+    if (kind === "tshirt") return qty >= 500 && product.methods.includes("silk") ? "silk" : "dtf";
+    if (kind === "cap") return hasImage ? "dtf" : "embroidery";
+    if (kind === "lanyard" && qty >= 500) return "silk";
+    return product.methods[0];
+  }, [product, kind, qty, hasImage]);
+  const quote = product ? calculateQuote({ product, materialId: product.materials[0].id, methodId: method, qty, rush }) : null;
+
+  const addItem = useQuoteStore((s) => s.addItem);
+  const setDrawer = useQuoteStore((s) => s.setDrawer);
+
+  const order = async () => {
+    if (!product || !quote) return;
+    if (layers.length === 0) {
+      setNotice("ابتدا یک طرح یا متن روی محصول قرار دهید.");
+      return;
+    }
+    const preview = (await exportImage(300)) ?? undefined;
+    const colorName = shape.colors.find((c) => c.hex === color)?.name ?? color;
+    const cmPerUnit = shape.areaCm / shape.area.w;
+    const specs = [
+      `موکاپ: ${shape.label} — رنگ ${colorName}`,
+      ...layers.map((l) => {
+        const b = layerBox(l);
+        const dims = `${faNum(b.w * cmPerUnit)}×${faNum(b.h * cmPerUnit)} سانتی‌متر`;
+        return l.type === "image" ? `طرح «${l.name.slice(0, 30)}» حدود ${dims}، چرخش ${faNum(l.rot)}°` : `متن «${l.text}» با فونت ${fonts.find((f) => f.id === l.font)?.name}، رنگ ${l.color}`;
+      }),
+      ...(kind === "lanyard" ? [repeat ? "طرح به صورت تکراری در طول بند" : "طرح تکی روی بند"] : []),
+    ];
+    addItem({
+      id: uid("q"),
+      productSlug: product.slug,
+      productName: product.name,
+      categorySlug: product.categorySlug,
+      materialId: product.materials[0].id,
+      materialName: product.materials[0].name,
+      methodId: method,
+      methodName: printMethods[method].name,
+      qty,
+      unit: product.unit,
+      rush,
+      unitPrice: quote.unitPrice,
+      total: quote.total,
+      leadDays: quote.leadDays,
+      preview,
+      specs,
+      createdAt: Date.now(),
+    });
+    setNotice("طرح با مشخصات فنی به سبد استعلام اضافه شد.");
+    setDrawer(true);
+  };
+
+  const designOpacity = kind === "magic-mug" ? heat : 1;
+
+  const renderLayer = (l: Layer) => {
+    if (l.type === "image") {
+      const copies = kind === "lanyard" && repeat ? Array.from({ length: 13 }, (_, i) => (i - 6) * (l.w + 18)) : [0];
+      return copies.map((off) => (
+        <image key={off} href={l.src} x={-l.w / 2 + off} y={-l.h / 2} width={l.w} height={l.h} preserveAspectRatio="xMidYMid meet" />
+      ));
+    }
+    const fontCss = fonts.find((f) => f.id === l.font)?.css ?? fonts[0].css;
+    const copies = kind === "lanyard" && repeat ? Array.from({ length: 9 }, (_, i) => (i - 4) * (textBox(l).w + 30)) : [0];
+    return copies.map((off) => (
+      <text
+        key={off}
+        x={off}
+        y={0}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={l.color}
+        fontSize={l.size}
+        fontWeight={l.bold ? 800 : 400}
+        style={{ fontFamily: fontCss }}
+        direction="rtl"
+      >
+        {l.text}
+      </text>
+    ));
+  };
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      {/* بوم */}
+      <div className="card relative overflow-hidden p-3 sm:p-4">
+        <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="انتخاب محصول پایه">
+          {kinds.map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={kind === k}
+              onClick={() => {
+                setKind(k);
+                setSelected(null);
+                setNotice(null);
+              }}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition",
+                kind === k ? "bg-ink-950 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100",
+              )}
+            >
+              {k === "magic-mug" && <Flame className="h-3.5 w-3.5 text-orange-400" />}
+              {shapes[k].label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative aspect-square w-full overflow-hidden rounded bg-field">
+          <svg
+            ref={svgRef}
+            viewBox="0 0 400 400"
+            className="h-full w-full touch-none select-none outline-none"
+            onPointerMove={onMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onPointerDown={() => setSelected(null)}
+            onKeyDown={onKeyDown}
+            tabIndex={0}
+            role="application"
+            aria-label={`بوم موکاپ ${shape.label}. برای جابه‌جایی لایه انتخاب‌شده از کلیدهای جهت‌نما استفاده کنید.`}
+          >
+            <defs>
+              <clipPath id={`${svgUid}-clip`}>
+                <path d={shape.clip} />
+              </clipPath>
+            </defs>
+            <ShapeBase kind={kind} color={color} heat={heat} uid={svgUid} />
+            <g clipPath={`url(#${svgUid}-clip)`} opacity={designOpacity}>
+              {layers.map((l) => (
+                <g
+                  key={l.id}
+                  transform={`translate(${l.x} ${l.y}) rotate(${l.rot})`}
+                  onPointerDown={(e) => startDrag(e, l.id, "move")}
+                  className="cursor-move"
+                >
+                  {renderLayer(l)}
+                </g>
+              ))}
+            </g>
+            <ShapeOverlay kind={kind} uid={svgUid} />
+
+            {/* راهنمای ناحیه چاپ و دستگیره‌ها (در خروجی حذف می‌شوند) */}
+            <path data-ui d={shape.clip} fill="none" stroke="#e00a73" strokeOpacity=".45" strokeWidth="1" strokeDasharray="4 4" pointerEvents="none" />
+            {sel &&
+              (() => {
+                const b = layerBox(sel);
+                return (
+                  <g data-ui transform={`translate(${sel.x} ${sel.y}) rotate(${sel.rot})`}>
+                    <rect x={-b.w / 2} y={-b.h / 2} width={b.w} height={b.h} fill="none" stroke="#00aeef" strokeWidth="1.2" strokeDasharray="3 2" pointerEvents="none" />
+                    <line x1="0" y1={-b.h / 2} x2="0" y2={-b.h / 2 - 18} stroke="#00aeef" strokeWidth="1.2" />
+                    <circle cx="0" cy={-b.h / 2 - 22} r="7" fill="#fff" stroke="#00aeef" strokeWidth="2" className="cursor-grab" onPointerDown={(e) => startDrag(e, sel.id, "rotate")} />
+                    <rect x={b.w / 2 - 6} y={b.h / 2 - 6} width="12" height="12" rx="3" fill="#00aeef" stroke="#fff" strokeWidth="2" className="cursor-nwse-resize" onPointerDown={(e) => startDrag(e, sel.id, "scale")} />
+                  </g>
+                );
+              })()}
+          </svg>
+
+          {/* افکت بخار ماگ جادویی */}
+          {kind === "magic-mug" && heat > 0.2 && (
+            <div className="pointer-events-none absolute left-[38%] top-[8%] flex gap-4" aria-hidden>
+              {[0, 0.5, 1].map((d) => (
+                <span key={d} className="block h-10 w-2 rounded-full bg-ink-300/60 blur-[2px] animate-steam" style={{ animationDelay: `${d}s` }} />
+              ))}
+            </div>
+          )}
+
+          {layers.length === 0 && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-xs font-medium text-ink-500">
+              طرح بسازید، فایل آپلود کنید یا متن اضافه کنید
+            </div>
+          )}
+        </div>
+
+        {kind === "magic-mug" && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded bg-field p-3">
+            <button onClick={() => animateHeat(1)} disabled={heat > 0.98} className="btn !bg-orange-500 !py-2 text-white hover:!bg-orange-600">
+              <Flame className="h-4 w-4" /> تست آب جوش
+            </button>
+            <button onClick={() => animateHeat(0)} disabled={heat < 0.02} className="btn-ghost !py-2">
+              <Snowflake className="h-4 w-4 text-cyan-600" /> سرد شدن
+            </button>
+            <div className="mr-auto flex items-center gap-2 text-xs font-semibold text-ink-600">
+              دمای ماگ: <span className="font-bold text-ink-900">{faNum(22 + heat * 63)}°C</span>
+            </div>
+            <p className="w-full text-[11px] leading-5 text-ink-500">طرح در ماگ سرد مخفی است و با ریختن مایع بالای ۴۵ درجه ظاهر می‌شود.</p>
+          </div>
+        )}
+      </div>
+
+      {/* پنل کنترل */}
+      <div className="space-y-4">
+        <div className="card p-4">
+          <p className="label">رنگ {shape.label}</p>
+          <div className="flex flex-wrap gap-2">
+            {shape.colors.map((c) => (
+              <button
+                key={c.hex}
+                onClick={() => setColors((cs) => ({ ...cs, [kind]: c.hex }))}
+                className={cn("h-8 w-8 rounded-full border-2 transition", color === c.hex ? "scale-110 border-brand-500 ring-2 ring-brand-200" : "border-ink-200")}
+                style={{ background: c.hex }}
+                title={c.name}
+                aria-label={c.name}
+                aria-pressed={color === c.hex}
+              />
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button onClick={() => fileRef.current?.click()} className="btn-ghost !px-2 !py-2.5 text-xs">
+              <ImagePlus className="h-4 w-4" /> آپلود طرح
+            </button>
+            <button onClick={addText} className="btn-ghost !px-2 !py-2.5 text-xs">
+              <Type className="h-4 w-4" /> افزودن متن
+            </button>
+          </div>
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+          {uploadError && <p className="mt-2 text-xs text-red-600">{uploadError}</p>}
+          {kind === "lanyard" && (
+            <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-700">
+              <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} className="accent-brand-600" />
+              <Repeat className="h-3.5 w-3.5" /> تکرار طرح در طول بند
+            </label>
+          )}
+        </div>
+
+        {sel && (
+          <div className="card space-y-3 p-4 animate-fade-up">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-bold">{sel.type === "text" ? "ویرایش متن" : "ویرایش طرح"}</p>
+              <div className="flex gap-1">
+                <button onClick={() => center(sel.id)} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-50" title="وسط‌چین" aria-label="وسط‌چین">
+                  <AlignCenter className="h-4 w-4" />
+                </button>
+                <button onClick={() => duplicate(sel.id)} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-50" title="تکثیر" aria-label="تکثیر">
+                  <Copy className="h-4 w-4" />
+                </button>
+                <button onClick={() => remove(sel.id)} className="rounded-lg p-1.5 text-ink-500 hover:bg-red-50 hover:text-red-600" title="حذف" aria-label="حذف">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            {sel.type === "text" && (
+              <>
+                <input value={sel.text} onChange={(e) => update(sel.id, { text: e.target.value.slice(0, 40) })} className="input" aria-label="متن" />
+                <div className="grid grid-cols-4 gap-1.5">
+                  {fonts.map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => update(sel.id, { font: f.id })}
+                      className={cn("rounded-lg border px-1 py-2 text-sm", sel.font === f.id ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200")}
+                      style={{ fontFamily: f.css }}
+                    >
+                      {f.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={sel.color} onChange={(e) => update(sel.id, { color: e.target.value })} className="h-9 w-12 cursor-pointer rounded-lg" aria-label="رنگ متن" />
+                  <button onClick={() => update(sel.id, { bold: !sel.bold })} className={cn("grid h-9 w-9 place-items-center rounded-lg border", sel.bold ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200")} aria-label="پررنگ" aria-pressed={sel.bold}>
+                    <Bold className="h-4 w-4" />
+                  </button>
+                  <label className="flex flex-1 items-center gap-2 text-xs text-ink-600">
+                    اندازه
+                    <input type="range" min={8} max={140} value={sel.size} onChange={(e) => update(sel.id, { size: Number(e.target.value) })} className="flex-1 accent-brand-600" />
+                  </label>
+                </div>
+              </>
+            )}
+            {sel.type === "image" && (
+              <label className="flex items-center gap-2 text-xs text-ink-600">
+                اندازه
+                <input
+                  type="range"
+                  min={10}
+                  max={400}
+                  value={Math.round(sel.w)}
+                  onChange={(e) => {
+                    const w = Number(e.target.value);
+                    update(sel.id, { w, h: (sel.h / sel.w) * w });
+                  }}
+                  className="flex-1 accent-brand-600"
+                />
+              </label>
+            )}
+            <label className="flex items-center gap-2 text-xs text-ink-600">
+              <RotateCw className="h-3.5 w-3.5" /> چرخش
+              <input type="range" min={-180} max={180} value={sel.rot} onChange={(e) => update(sel.id, { rot: Number(e.target.value) })} className="flex-1 accent-brand-600" />
+              <span className="w-10 text-left font-bold">{faNum(sel.rot)}°</span>
+            </label>
+          </div>
+        )}
+
+        {layers.length > 0 && (
+          <div className="card p-4">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink-500">
+              <Layers className="h-3.5 w-3.5" /> لایه‌ها
+            </p>
+            <ul className="space-y-1">
+              {[...layers].reverse().map((l) => (
+                <li key={l.id} className={cn("flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs", selected === l.id ? "bg-brand-50" : "hover:bg-ink-50")}>
+                  <button onClick={() => setSelected(l.id)} className="flex min-w-0 flex-1 items-center gap-2 text-right">
+                    {l.type === "image" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={l.src} alt="" className="h-7 w-7 rounded-md bg-ink-50 object-contain" />
+                    ) : (
+                      <span className="grid h-7 w-7 place-items-center rounded-md bg-ink-100"><Type className="h-3.5 w-3.5" /></span>
+                    )}
+                    <span className="truncate font-medium">{l.type === "image" ? l.name : l.text}</span>
+                  </button>
+                  <button onClick={() => move(l.id, 1)} className="rounded p-1 text-ink-400 hover:text-ink-800" aria-label="بالا آوردن لایه"><Plus className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => move(l.id, -1)} className="rounded p-1 text-ink-400 hover:text-ink-800" aria-label="پایین بردن لایه"><Minus className="h-3.5 w-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="card space-y-3 p-4">
+          <p className="text-sm font-bold">سفارش همین طرح</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label>
+              <span className="label">تیراژ</span>
+              <input
+                inputMode="numeric"
+                value={faNum(qty).replace(/٬/g, "")}
+                onChange={(e) => {
+                  const n = Number(toEnDigits(e.target.value).replace(/\D/g, ""));
+                  setQty(Math.max(1, Math.min(20000, n || 1)));
+                }}
+                className="input !py-2.5"
+              />
+            </label>
+            <label>
+              <span className="label">تحویل</span>
+              <select value={rush ? "rush" : "normal"} onChange={(e) => setRush(e.target.value === "rush")} className="input !py-2.5">
+                <option value="normal">عادی</option>
+                <option value="rush">فوری</option>
+              </select>
+            </label>
+          </div>
+          {quote && product && (
+            <div className="rounded-2xl bg-ink-50 p-3 text-xs leading-6 text-ink-600">
+              <div className="flex justify-between"><span>محصول</span><span className="font-bold text-ink-800">{product.name.replace(/^چاپ (روی )?/, "")}</span></div>
+              <div className="flex justify-between"><span>روش پیشنهادی</span><span className="font-bold text-ink-800">{printMethods[method].name}</span></div>
+              <div className="flex justify-between"><span>فی هر عدد</span><span className="font-bold text-ink-800">{toman(quote.unitPrice)}</span></div>
+              <div className="flex justify-between"><span>زمان تولید</span><span className="font-bold text-ink-800">{faNum(quote.leadDays)} روز کاری</span></div>
+              <div className="mt-1 flex justify-between pt-1 text-sm"><span>جمع تخمینی</span><span className="font-bold text-brand-700">{toman(quote.total)}</span></div>
+            </div>
+          )}
+          <button onClick={order} className="btn-primary w-full">
+            <ShoppingBag className="h-4 w-4" /> ثبت سفارش مستقیم این طرح
+          </button>
+          <button onClick={download} disabled={layers.length === 0} className="btn-ghost w-full !py-2.5 text-xs">
+            <ArrowDownToLine className="h-4 w-4" /> دانلود تصویر موکاپ
+          </button>
+          {notice && <p className="text-center text-xs font-semibold text-emerald-700">{notice}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+

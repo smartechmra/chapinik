@@ -1,0 +1,235 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --navy: #0b1638;
+  --sky: #00aeef;
+  --paper: #eef3f9;
+  --field: #dde6f1;
+  --ink: #0b1638;
+  --muted: #4d5c86;
+  --accent: #00aeef;
+  --glass-bg: rgb(255 255 255 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.75);
+  --glass-dark-bg: rgb(255 255 255 / 0.07);
+  --glass-dark-border: rgb(255 255 255 / 0.14);
+  --blur: 20px;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink-950 antialiased;
+    font-size: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
+    line-height: 1.8;
+  }
+  ::selection {
+    @apply bg-brand-500 text-ink-950;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-transparent;
+  }
+  h1, h2, h3, h4 {
+    @apply text-ink-950;
+    line-height: 1.4;
+  }
+  .font-display {
+    letter-spacing: -0.01em;
+    font-weight: 800;
+  }
+}
+
+/* زمینه شیشه: لکه‌های نور آبی و سرمه‌ای پشت پنل‌های مات */
+.page-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40vw 40vw at 88% 8%, rgb(0 174 239 / 0.28), transparent 70%),
+    radial-gradient(36vw 36vw at 6% 42%, rgb(11 22 56 / 0.16), transparent 70%),
+    radial-gradient(44vw 44vw at 70% 96%, rgb(79 200 246 / 0.22), transparent 70%),
+    var(--paper);
+}
+
+@layer components {
+  /* ---------- شیشه ---------- */
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(170%);
+    backdrop-filter: blur(var(--blur)) saturate(170%);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 12px 40px -16px rgb(11 22 56 / 0.22);
+  }
+  .glass-dark {
+    background: var(--glass-dark-bg);
+    border: 1px solid var(--glass-dark-border);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
+    backdrop-filter: blur(var(--blur)) saturate(160%);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 20px 50px -20px rgb(0 0 0 / 0.5);
+  }
+  .glass-strong {
+    background: rgb(255 255 255 / 0.78);
+    border: 1px solid rgb(255 255 255 / 0.9);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 30px 70px -24px rgb(11 22 56 / 0.35);
+  }
+  /* زمینه تیره سرمه‌ای با درخشش آبی برای بخش‌های تیره */
+  .navy-stage {
+    background:
+      radial-gradient(50vw 50vw at 85% 0%, rgb(0 174 239 / 0.3), transparent 65%),
+      radial-gradient(40vw 40vw at 0% 100%, rgb(0 174 239 / 0.16), transparent 70%),
+      var(--navy);
+    @apply text-white;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[16px] font-bold disabled:cursor-not-allowed disabled:opacity-50;
+    transition: background-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s var(--ease-out);
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  .btn-primary {
+    @apply btn bg-brand-500 text-ink-950 shadow-glow hover:bg-brand-400;
+  }
+  .btn-dark {
+    @apply btn bg-ink-950 text-white hover:bg-ink-800;
+  }
+  .btn-ghost {
+    @apply btn glass text-ink-950 hover:bg-white/80;
+  }
+  .btn-wa {
+    @apply btn bg-[#128c4b] text-white hover:bg-[#0e733d];
+  }
+  .card {
+    @apply glass rounded-3xl;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium text-ink-700;
+    background: rgb(255 255 255 / 0.6);
+    border: 1px solid rgb(255 255 255 / 0.85);
+  }
+  .input {
+    @apply w-full rounded-xl px-4 py-3 text-[16px] text-ink-950 placeholder:text-ink-500 focus:outline-none;
+    background: rgb(255 255 255 / 0.65);
+    border: 1px solid rgb(11 22 56 / 0.12);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input:focus {
+    border-color: var(--sky);
+    box-shadow: 0 0 0 4px rgb(0 174 239 / 0.18);
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-bold text-ink-700;
+  }
+  .section-title {
+    @apply font-display text-ink-950;
+    font-size: clamp(2rem, 1.2rem + 3vw, 3.25rem);
+  }
+  .prose-fa h2 {
+    @apply mb-3 mt-12 font-display text-3xl text-ink-950;
+  }
+  .prose-fa h3 {
+    @apply mb-2 mt-6 text-lg font-bold text-ink-950;
+  }
+  .prose-fa p {
+    @apply mb-5 leading-9 text-ink-950;
+  }
+  .prose-fa ul {
+    @apply mb-6 list-disc space-y-2 pr-6 leading-9 text-ink-950 marker:text-brand-500;
+  }
+  .prose-fa strong {
+    @apply font-bold text-ink-950;
+  }
+  /* برگه سفارش کارگاه: لبه پایین دندانه‌دار */
+  .ticket {
+    @apply bg-white text-ink-950;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), 97.5% 100%, 95% calc(100% - 12px), 92.5% 100%, 90% calc(100% - 12px), 87.5% 100%, 85% calc(100% - 12px), 82.5% 100%, 80% calc(100% - 12px), 77.5% 100%, 75% calc(100% - 12px), 72.5% 100%, 70% calc(100% - 12px), 67.5% 100%, 65% calc(100% - 12px), 62.5% 100%, 60% calc(100% - 12px), 57.5% 100%, 55% calc(100% - 12px), 52.5% 100%, 50% calc(100% - 12px), 47.5% 100%, 45% calc(100% - 12px), 42.5% 100%, 40% calc(100% - 12px), 37.5% 100%, 35% calc(100% - 12px), 32.5% 100%, 30% calc(100% - 12px), 27.5% 100%, 25% calc(100% - 12px), 22.5% 100%, 20% calc(100% - 12px), 17.5% 100%, 15% calc(100% - 12px), 12.5% 100%, 10% calc(100% - 12px), 7.5% 100%, 5% calc(100% - 12px), 2.5% 100%, 0 calc(100% - 12px));
+  }
+  .leader {
+    @apply mx-2 h-[4px] flex-1 self-end;
+    margin-bottom: 0.55em;
+    background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px); /* taste-skill-ignore: dotted leader of the order ticket */
+    background-size: 8px 4px;
+    opacity: 0.45;
+  }
+  /* ورود بخش‌ها */
+  .js .reveal > * {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out);
+  }
+  .reveal.is-in > * {
+    opacity: 1;
+    transform: none;
+  }
+  .reveal.is-in > *:nth-child(2) { transition-delay: 80ms; }
+  .reveal.is-in > *:nth-child(3) { transition-delay: 160ms; }
+  .reveal.is-in > *:nth-child(4) { transition-delay: 240ms; }
+  .reveal.is-in > *:nth-child(n + 5) { transition-delay: 320ms; }
+}
+
+/* اسکرول‌بار سفارشی */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #a7a49c transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #dde6f1;
+  border-radius: 999px;
+  border: 3px solid var(--paper);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a7a49c;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- نیک: صحنه سه‌بعدی ---------- */
+@keyframes nik-float {
+  0%, 100% { transform: translateY(0) rotateZ(-0.6deg); }
+  50% { transform: translateY(-14px) rotateZ(0.6deg); }
+}
+@keyframes nik-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.06); }
+}
+@keyframes nik-chip {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.nik-float { animation: nik-float 6s ease-in-out infinite; }
+.nik-glow { animation: nik-glow 5s ease-in-out infinite; }
+.nik-chip { animation: nik-chip 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nik-float, .nik-glow, .nik-chip { animation: none; }
+}
