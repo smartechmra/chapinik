@@ -285,7 +285,10 @@ export function HomeSplit() {
             <button onClick={press} disabled={pressing} className="h-[64px] rounded-2xl bg-brand-500 text-[17px] font-bold text-ink-950 shadow-glow transition-colors hover:bg-brand-400 disabled:opacity-70">
               {pressing ? (kind === "magic-mug" ? "در حال ریختن آب جوش..." : "در حال پرس...") : kind === "magic-mug" ? "آب جوش بریز" : "پرس کن"}
             </button>
-            <Link href="/ai-studio" className="glass-dark grid h-[64px] place-items-center rounded-2xl text-[17px] font-bold text-white transition-colors hover:bg-white/10">
+            <Link
+              href={`/ai-studio?tool=design&product=${encodeURIComponent(kind)}&color=${encodeURIComponent(colors[kind])}&text=${encodeURIComponent(text.trim() || "چاپی نیک")}`}
+              className="glass-dark grid h-[64px] place-items-center rounded-2xl text-[17px] font-bold text-white transition-colors hover:bg-white/10"
+            >
               طراحی کامل در استودیو
             </Link>
           </div>

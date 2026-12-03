@@ -11,6 +11,16 @@ import { useQuoteStore } from "@/store/useQuoteStore";
 
 export const SELECT_PRODUCT_EVENT = "chapinik:select-product";
 
+export type SelectProductPayload =
+  | string
+  | {
+      slug: string;
+      qty?: number;
+      methodId?: PrintMethodId;
+      materialId?: string;
+      rush?: boolean;
+    };
+
 const quickQty = [1, 10, 50, 100, 500, 1000, 5000];
 
 /** افزودن روز کاری (جمعه تعطیل) */
@@ -49,21 +59,46 @@ export function SmartQuoteCalculator({ initialCategory, initialProduct }: { init
   const category = categories.find((c) => c.slug === categorySlug) ?? categories[0];
   const product = getProduct(productSlug) ?? startProduct;
 
-  const selectProduct = (slug: string) => {
-    const p = getProduct(slug);
+  const selectProduct = (payload: SelectProductPayload) => {
+    const opts = typeof payload === "string" ? { slug: payload } : payload;
+    const p = getProduct(opts.slug);
     if (!p) return;
     setCategorySlug(p.categorySlug);
     setProductSlug(p.slug);
-    setMaterialId(p.materials[0].id);
-    setMethodId(p.methods[0]);
-    setQty((q) => Math.max(q, p.minQty));
+    const nextMaterial = opts.materialId && p.materials.some((m) => m.id === opts.materialId) ? opts.materialId : p.materials[0].id;
+    const nextMethod = opts.methodId && p.methods.includes(opts.methodId) ? opts.methodId : p.methods[0];
+    setMaterialId(nextMaterial);
+    setMethodId(nextMethod);
+    if (typeof opts.qty === "number" && Number.isFinite(opts.qty)) {
+      setQty(Math.min(MAX_QTY, Math.max(p.minQty, Math.round(opts.qty))));
+    } else {
+      setQty((q) => Math.max(q, p.minQty));
+    }
+    if (typeof opts.rush === "boolean") setRush(opts.rush);
     setAdded(false);
   };
 
   useEffect(() => {
-    const onSelect = (e: Event) => selectProduct((e as CustomEvent<string>).detail);
+    const onSelect = (e: Event) => selectProduct((e as CustomEvent<SelectProductPayload>).detail);
     window.addEventListener(SELECT_PRODUCT_EVENT, onSelect);
     return () => window.removeEventListener(SELECT_PRODUCT_EVENT, onSelect);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get("product");
+    if (!slug) return;
+    const qtyParam = Number(params.get("qty"));
+    const methodParam = params.get("method");
+    const materialParam = params.get("material");
+    const rushParam = params.get("rush");
+    selectProduct({
+      slug,
+      qty: Number.isFinite(qtyParam) && qtyParam > 0 ? qtyParam : undefined,
+      methodId: methodParam && methodParam in printMethods ? (methodParam as PrintMethodId) : undefined,
+      materialId: materialParam ?? undefined,
+      rush: rushParam === "1" || rushParam === "true" ? true : undefined,
+    });
   }, []);
 
   const quote = useMemo(() => calculateQuote({ product, materialId, methodId, qty, rush }), [product, materialId, methodId, qty, rush]);

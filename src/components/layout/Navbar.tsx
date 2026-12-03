@@ -14,6 +14,7 @@ import { QuoteDrawer } from "@/components/ui/QuoteDrawer";
 
 const links = [
   { href: "/ai-studio", label: "استودیو هوشمند" },
+  { href: "/orders", label: "پیگیری سفارش" },
   { href: "/blog", label: "دانشنامه چاپ" },
   { href: "/about", label: "درباره ما" },
   { href: "/contact", label: "تماس با ما" },

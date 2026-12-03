@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "B2B print quote order header with tracking code and production status (no raw PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the customer who submitted the order."
+        },
+        "trackingCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^CNK-[A-Z0-9]{6,12}$",
+          "description": "Unique human-readable order tracking code."
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Company or customer display name on the order."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "reviewing", "proofing", "production", "shipped", "cancelled"],
+          "description": "Current workflow stage of the B2B order."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Number of line items in the items subcollection (1 to 30)."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Estimated total order price in Toman."
+        },
+        "maxLeadDays": {
+          "type": "integer",
+          "description": "Estimated production lead time in working days."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional customer order notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest status or note update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "trackingCode",
+        "companyName",
+        "status",
+        "itemCount",
+        "totalAmount",
+        "maxLeadDays",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "A single print product line item belonging to an Order.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "materialName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "methodName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "qty": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "rush": {
+          "type": "boolean"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "leadDays": {
+          "type": "integer"
+        },
+        "specs": {
+          "type": "array",
+          "description": "Bounded list of up to 10 short production specifications."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerId",
+        "productSlug",
+        "productName",
+        "materialName",
+        "methodName",
+        "qty",
+        "unit",
+        "rush",
+        "unitPrice",
+        "total",
+        "leadDays",
+        "specs",
+        "createdAt"
+      ]
+    },
+    "OrderContact": {
+      "title": "OrderContact",
+      "description": "Isolated PII contact details for a B2B order.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderId", "ownerId", "contactName", "phone", "email", "city", "createdAt"]
+    },
+    "SavedDesign": {
+      "title": "SavedDesign",
+      "description": "User's cloud-saved AI Studio design preset.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "mockup": {
+          "type": "string",
+          "enum": ["tshirt", "mug", "magic-mug", "flag", "lanyard", "cap"]
+        },
+        "thumbnail": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Compact SVG or JPEG preview data URL under 200KB."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "prompt", "mockup", "thumbnail", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator marker document.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "B2B quote orders owned by signed-in customers."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items belonging to a specific order."
+    },
+    "/orders/{orderId}/private/{contactId}": {
+      "schema": { "$ref": "#/entities/OrderContact" },
+      "description": "PII-isolated customer contact info document (contactId == 'contact')."
+    },
+    "/users/{userId}/designs/{designId}": {
+      "schema": { "$ref": "#/entities/SavedDesign" },
+      "description": "Cloud-saved studio designs owned by the user."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role registry (no client writes)."
+    }
+  }
+}

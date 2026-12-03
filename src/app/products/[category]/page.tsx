@@ -83,7 +83,7 @@ export default async function CategoryPage({ params }: Props) {
               <p className="text-xs text-ink-500">شروع قیمت <strong className="text-base font-bold text-ink-950">{toman(p.basePrice)}</strong> / {p.unit}</p>
               <div className="flex gap-2">
                 {p.mockup && (
-                  <Link href="/ai-studio?tool=design" className="btn-ghost !px-3 !py-2.5 text-xs"><Sparkles className="h-4 w-4 text-brand-600" /> طراحی</Link>
+                  <Link href={`/ai-studio?tool=design&product=${p.mockup}`} className="btn-ghost !px-3 !py-2.5 text-xs"><Sparkles className="h-4 w-4 text-brand-600" /> طراحی</Link>
                 )}
                 <SelectProductButton slug={p.slug} />
               </div>

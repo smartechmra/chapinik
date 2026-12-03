@@ -44,6 +44,7 @@ interface QuoteState {
   clear: () => void;
   saveDesign: (design: SavedDesign) => void;
   removeDesign: (id: string) => void;
+  mergeCloudDesigns: (designs: SavedDesign[]) => void;
   setDrawer: (open: boolean) => void;
 }
 
@@ -87,8 +88,15 @@ export const useQuoteStore = create<QuoteState>()(
           ),
         })),
       clear: () => set({ items: [] }),
-      saveDesign: (design) => set((s) => ({ designs: [design, ...s.designs].slice(0, 12) })),
+      saveDesign: (design) => set((s) => ({ designs: [design, ...s.designs.filter((d) => d.id !== design.id)].slice(0, 12) })),
       removeDesign: (id) => set((s) => ({ designs: s.designs.filter((d) => d.id !== id) })),
+      mergeCloudDesigns: (cloud) =>
+        set((s) => {
+          const map = new Map<string, SavedDesign>();
+          for (const d of cloud) map.set(d.id, d);
+          for (const d of s.designs) if (!map.has(d.id)) map.set(d.id, d);
+          return { designs: [...map.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, 18) };
+        }),
       setDrawer: (open) => set({ drawerOpen: open }),
     }),
     {

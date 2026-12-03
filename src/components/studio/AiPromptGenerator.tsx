@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Bookmark, BookmarkCheck, Loader2, Palette, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Cloud, Loader2, LogIn, Palette, Sparkles, Trash2, Wand2 } from "lucide-react";
 import type { MockupKind } from "@/data/products";
 import { cn, uid } from "@/lib/format";
+import { deleteCloudDesign, saveCloudDesign } from "@/lib/firebase";
+import { useFirebaseAuth } from "@/components/providers/FirebaseProvider";
 import { useQuoteStore } from "@/store/useQuoteStore";
 import { shapes } from "./productShapes";
 
@@ -31,13 +33,36 @@ const samples = [
   "قلب‌های عاشقانه صورتی برای ولنتاین",
 ];
 
-export function AiPromptGenerator({ onUse }: { onUse: (design: { image: string; title: string }) => void }) {
+const productRatioLabel: Record<MockupKind, string> = {
+  tshirt: "کادر ۳:۴ عمودی",
+  mug: "کادر ۱۶:۹ افقی",
+  "magic-mug": "کادر ۱۶:۹ افقی",
+  flag: "کادر ۹:۱۶ کشیده",
+  lanyard: "کادر ۱۶:۹ نواری",
+  cap: "کادر ۴:۳ افقی",
+};
+
+export function AiPromptGenerator({
+  product: controlledProduct,
+  onProductChange,
+  onUse,
+}: {
+  product?: MockupKind;
+  onProductChange?: (kind: MockupKind) => void;
+  onUse: (design: { image: string; title: string; product?: MockupKind; format?: "svg" | "png" }) => void;
+}) {
   const [prompt, setPrompt] = useState("");
-  const [product, setProduct] = useState<MockupKind>("tshirt");
+  const [localProduct, setLocalProduct] = useState<MockupKind>("tshirt");
+  const product = controlledProduct ?? localProduct;
+  const setProduct = (next: MockupKind) => {
+    setLocalProduct(next);
+    onProductChange?.(next);
+  };
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ mode: "ai" | "demo"; concept: Concept; designs: Design[]; notice?: string } | null>(null);
+  const [result, setResult] = useState<{ mode: "ai" | "demo"; concept: Concept; designs: Design[]; notice?: string; aspectLabel?: string } | null>(null);
   const { designs: saved, saveDesign, removeDesign } = useQuoteStore();
+  const { user, authBusy, signInWithGoogle } = useFirebaseAuth();
 
   const generate = async (text = prompt) => {
     if (text.trim().length < 3) {
@@ -96,6 +121,7 @@ export function AiPromptGenerator({ onUse }: { onUse: (design: { image: string; 
                 </option>
               ))}
             </select>
+            <span className="rounded-xl bg-white/5 px-2.5 py-2 text-[11px] text-ink-300">{productRatioLabel[product]}</span>
             <button type="submit" disabled={loading} className="btn-primary mr-auto !py-2.5">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {loading ? "در حال طراحی..." : "تولید طرح"}
@@ -129,9 +155,12 @@ export function AiPromptGenerator({ onUse }: { onUse: (design: { image: string; 
                 <p className="text-base font-bold">{result.concept.title}</p>
                 <p className="mt-1 text-xs leading-6 text-ink-600">{result.concept.description}</p>
               </div>
-              <span className={cn("chip", result.mode === "ai" ? "!border-emerald-200 !bg-emerald-50 !text-emerald-700" : "")}>
-                {result.mode === "ai" ? "تولید با Gemini" : "حالت دمو — موتور طراحی برداری"}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {result.aspectLabel && <span className="chip">{result.aspectLabel}</span>}
+                <span className={cn("chip", result.mode === "ai" ? "!border-emerald-200 !bg-emerald-50 !text-emerald-700" : "")}>
+                  {result.mode === "ai" ? "تولید با Gemini" : "حالت دمو — موتور طراحی برداری"}
+                </span>
+              </div>
             </div>
             {result.notice && <p className="text-[11px] text-amber-700">{result.notice}</p>}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -140,9 +169,16 @@ export function AiPromptGenerator({ onUse }: { onUse: (design: { image: string; 
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={d.image} alt={d.title} className="aspect-square w-full object-contain p-2" />
                   <div className="absolute inset-x-2 bottom-2 flex gap-1.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                    <button onClick={() => onUse(d)} className="btn-dark flex-1 !rounded-lg !px-2 !py-2 text-[11px]">روی موکاپ</button>
+                    <button onClick={() => onUse({ image: d.image, title: d.title, product, format: d.format })} className="btn-dark flex-1 !rounded-lg !px-2 !py-2 text-[11px]">روی موکاپ</button>
                     <button
-                      onClick={() => !isSaved(d.image) && saveDesign({ id: uid("d"), title: d.title, prompt, image: d.image, mockup: product, createdAt: Date.now() })}
+                      onClick={() => {
+                        if (isSaved(d.image)) return;
+                        const designId = uid("d");
+                        saveDesign({ id: designId, title: d.title, prompt, image: d.image, mockup: product, createdAt: Date.now() });
+                        if (user) {
+                          void saveCloudDesign({ id: designId, title: d.title, prompt, image: d.image, mockup: product });
+                        }
+                      }}
                       className="grid w-9 place-items-center rounded-lg bg-ink-50 text-ink-700 shadow-soft"
                       aria-label="ذخیره طرح"
                     >
@@ -175,15 +211,38 @@ export function AiPromptGenerator({ onUse }: { onUse: (design: { image: string; 
 
         {saved.length > 0 && (
           <div className="mt-6 pt-4">
-            <p className="mb-3 text-xs font-bold text-ink-500">طرح‌های ذخیره‌شده من</p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-ink-500">طرح‌های ذخیره‌شده من</p>
+              {user ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                  <Cloud className="h-3.5 w-3.5" /> همگام‌سازی ابری فعال
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void signInWithGoogle()}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
+                >
+                  <LogIn className="h-3.5 w-3.5" /> ورود با گوگل برای ذخیره ابری
+                </button>
+              )}
+            </div>
             <div className="no-scrollbar flex gap-2 overflow-x-auto">
               {saved.map((s) => (
                 <div key={s.id} className="group relative shrink-0">
-                  <button onClick={() => onUse(s)} className="block h-16 w-16 overflow-hidden rounded-xl bg-ink-50" title={s.title}>
+                  <button onClick={() => onUse({ image: s.image, title: s.title, product: s.mockup })} className="block h-16 w-16 overflow-hidden rounded-xl bg-ink-50" title={s.title}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.image} alt={s.title} className="h-full w-full object-contain p-1" />
                   </button>
-                  <button onClick={() => removeDesign(s.id)} className="absolute -left-1.5 -top-1.5 hidden h-5 w-5 place-items-center rounded-full bg-ink-50 text-ink-500 shadow-soft group-hover:grid" aria-label="حذف طرح ذخیره‌شده">
+                  <button
+                    onClick={() => {
+                      removeDesign(s.id);
+                      if (user) void deleteCloudDesign(s.id);
+                    }}
+                    className="absolute -left-1.5 -top-1.5 hidden h-5 w-5 place-items-center rounded-full bg-ink-50 text-ink-500 shadow-soft group-hover:grid"
+                    aria-label="حذف طرح ذخیره‌شده"
+                  >
                     <Trash2 className="h-3 w-3" />
                   </button>
                 </div>

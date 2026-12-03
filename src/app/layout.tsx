@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { FloatingSupport } from "@/components/layout/FloatingSupport";
 import { StoreHydrator } from "@/components/ui/StoreHydrator";
 import { RevealObserver } from "@/components/ui/RevealObserver";
+import { FirebaseProvider } from "@/components/providers/FirebaseProvider";
 import { company } from "@/data/company";
 
 const vazirmatn = Vazirmatn({ subsets: ["arabic", "latin"], weight: ["400", "500", "700"], variable: "--font-vazirmatn", display: "swap" });
@@ -50,13 +51,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:right-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-ink-50 focus:px-4 focus:py-2">
           رفتن به محتوای اصلی
         </a>
-        <StoreHydrator />
-        <RevealObserver />
-        <div aria-hidden className="page-backdrop" />
-        <Navbar />
-        <main id="main">{children}</main>
-        <Footer />
-        <FloatingSupport />
+        <FirebaseProvider>
+          <StoreHydrator />
+          <RevealObserver />
+          <div aria-hidden className="page-backdrop" />
+          <Navbar />
+          <main id="main">{children}</main>
+          <Footer />
+          <FloatingSupport />
+        </FirebaseProvider>
       </body>
     </html>
   );

@@ -7,11 +7,20 @@ let client: GoogleGenAI | null | undefined;
 export function getAI(): GoogleGenAI | null {
   if (client !== undefined) return client;
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  client = apiKey ? new GoogleGenAI({ apiKey }) : null;
+  client = apiKey
+    ? new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            "User-Agent": "aistudio-build",
+          },
+        },
+      })
+    : null;
   return client;
 }
 
-export const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
+export const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-4-hydrogen";
 export const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "imagen-4.0-generate-001";
 
 /** اجرای یک Promise با سقف زمانی، تا UI هیچ‌وقت معطل نماند */

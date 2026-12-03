@@ -4,19 +4,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlignCenter,
   ArrowDownToLine,
+  Blend,
   Bold,
   Copy,
+  Eraser,
   Flame,
   ImagePlus,
   Layers,
+  Loader2,
   Minus,
   Plus,
+  Redo2,
   Repeat,
   RotateCw,
   ShoppingBag,
   Snowflake,
   Trash2,
   Type,
+  Undo2,
 } from "lucide-react";
 import { getProduct, mockupProductMap, printMethods, type MockupKind, type PrintMethodId } from "@/data/products";
 import { calculateQuote } from "@/lib/pricing";
@@ -27,12 +32,48 @@ import { isDark, ShapeBase, ShapeOverlay, shapes } from "./productShapes";
 export interface IncomingDesign {
   image: string;
   title: string;
+  product?: MockupKind;
+  format?: "svg" | "png";
   nonce: number;
 }
 
-type Layer =
-  | { id: string; type: "image"; src: string; name: string; x: number; y: number; w: number; h: number; rot: number }
-  | { id: string; type: "text"; text: string; font: string; color: string; size: number; bold: boolean; x: number; y: number; rot: number };
+export interface MockupPreset {
+  kind?: MockupKind;
+  color?: string;
+  text?: string;
+  nonce: number;
+}
+
+type ImageLayer = {
+  id: string;
+  type: "image";
+  src: string;
+  originalSrc: string;
+  knockout: boolean;
+  knockoutTolerance: number;
+  blend: "normal" | "multiply";
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rot: number;
+};
+
+type TextLayer = {
+  id: string;
+  type: "text";
+  text: string;
+  font: string;
+  color: string;
+  size: number;
+  bold: boolean;
+  x: number;
+  y: number;
+  rot: number;
+};
+
+type Layer = ImageLayer | TextLayer;
 
 const fonts = [
   { id: "vazir", name: "وزیرمتن", css: "var(--font-vazirmatn), Tahoma, sans-serif" },
@@ -42,8 +83,9 @@ const fonts = [
 ];
 
 const kinds: MockupKind[] = ["tshirt", "mug", "magic-mug", "flag", "lanyard", "cap"];
+const MAX_HISTORY = 30;
 
-function textBox(l: Extract<Layer, { type: "text" }>) {
+function textBox(l: TextLayer) {
   return { w: Math.max(24, l.text.length * l.size * 0.56), h: l.size * 1.45 };
 }
 
@@ -51,23 +93,180 @@ function layerBox(l: Layer) {
   return l.type === "image" ? { w: l.w, h: l.h } : textBox(l);
 }
 
+/**
+ * حذف هوشمند پس‌زمینه یکدست (سفید یا رنگ لبه‌ها) با الگوریتم Flood-Fill از لبه‌ها
+ * تا بخش‌های سفید داخل طرح (مانند متن یا جزئیات داخلی) دست‌نخورده باقی بمانند.
+ */
+async function knockoutBackground(src: string, tolerance = 46): Promise<string> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error("LOAD_FAILED"));
+    i.src = src;
+  });
+  const natW = img.naturalWidth || 800;
+  const natH = img.naturalHeight || 800;
+  const scale = Math.min(1, 1200 / Math.max(natW, natH));
+  const w = Math.max(1, Math.round(natW * scale));
+  const h = Math.max(1, Math.round(natH * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return src;
+  ctx.drawImage(img, 0, 0, w, h);
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+
+  // نمونه‌برداری از چهار گوشه تصویر برای تشخیص رنگ پس‌زمینه
+  const cornerCoords = [
+    [0, 0],
+    [w - 1, 0],
+    [0, h - 1],
+    [w - 1, h - 1],
+  ];
+  let bgR = 255;
+  let bgG = 255;
+  let bgB = 255;
+  let count = 0;
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  for (const [cx, cy] of cornerCoords) {
+    const idx = (cy * w + cx) * 4;
+    if (data[idx + 3] > 200) {
+      sumR += data[idx];
+      sumG += data[idx + 1];
+      sumB += data[idx + 2];
+      count++;
+    }
+  }
+  if (count >= 2) {
+    bgR = Math.round(sumR / count);
+    bgG = Math.round(sumG / count);
+    bgB = Math.round(sumB / count);
+  }
+
+  const total = w * h;
+  const visited = new Uint8Array(total);
+  const cleared = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const colorDist = (idx4: number) => {
+    const dr = data[idx4] - bgR;
+    const dg = data[idx4 + 1] - bgG;
+    const db = data[idx4 + 2] - bgB;
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  };
+
+  const hardThresh = tolerance * 1.45;
+  const softThresh = hardThresh + 34;
+
+  const trySeed = (x: number, y: number) => {
+    const p = y * w + x;
+    if (visited[p]) return;
+    const i4 = p * 4;
+    if (data[i4 + 3] < 20 || colorDist(i4) <= hardThresh) {
+      visited[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    trySeed(x, 0);
+    trySeed(x, h - 1);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    trySeed(0, y);
+    trySeed(w - 1, y);
+  }
+
+  while (head < tail) {
+    const p = queue[head++];
+    const i4 = p * 4;
+    data[i4 + 3] = 0;
+    cleared[p] = 1;
+
+    const x = p % w;
+    const y = (p - x) / w;
+
+    const neighbors = [
+      x > 0 ? p - 1 : -1,
+      x < w - 1 ? p + 1 : -1,
+      y > 0 ? p - w : -1,
+      y < h - 1 ? p + w : -1,
+    ];
+    for (const np of neighbors) {
+      if (np < 0 || visited[np]) continue;
+      const ni4 = np * 4;
+      if (data[ni4 + 3] < 20 || colorDist(ni4) <= hardThresh) {
+        visited[np] = 1;
+        queue[tail++] = np;
+      }
+    }
+  }
+
+  // نرم‌کردن هاله لبه روی پیکسل‌های مجاور ناحیه حذف‌شده
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      if (cleared[p]) continue;
+      if (!cleared[p - 1] && !cleared[p + 1] && !cleared[p - w] && !cleared[p + w]) continue;
+      const i4 = p * 4;
+      const dist = colorDist(i4);
+      if (dist < softThresh) {
+        const factor = Math.max(0, Math.min(1, (dist - hardThresh) / (softThresh - hardThresh)));
+        data[i4 + 3] = Math.round(data[i4 + 3] * factor);
+      }
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
 type DragState = {
   mode: "move" | "scale" | "rotate";
   id: string;
   start: { x: number; y: number };
   orig: Layer;
+  snapshot: Layer[];
+  moved: boolean;
 };
 
-export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null }) {
+export function MockupCanvas({
+  incoming,
+  preset,
+  kind: controlledKind,
+  onKindChange,
+}: {
+  incoming?: IncomingDesign | null;
+  preset?: MockupPreset | null;
+  kind?: MockupKind;
+  onKindChange?: (kind: MockupKind) => void;
+}) {
   const svgRef = useRef<SVGSVGElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const drag = useRef<DragState | null>(null);
   const heatAnim = useRef<number | undefined>(undefined);
-  const [kind, setKind] = useState<MockupKind>("tshirt");
+  const [localKind, setLocalKind] = useState<MockupKind>("tshirt");
+  const kind = controlledKind ?? localKind;
+  const setKind = useCallback(
+    (next: MockupKind) => {
+      setLocalKind(next);
+      onKindChange?.(next);
+    },
+    [onKindChange],
+  );
+
   const [colors, setColors] = useState<Record<MockupKind, string>>(() =>
     Object.fromEntries(kinds.map((k) => [k, shapes[k].defaultColor])) as Record<MockupKind, string>,
   );
   const [layers, setLayers] = useState<Layer[]>([]);
+  const [past, setPast] = useState<Layer[][]>([]);
+  const [future, setFuture] = useState<Layer[][]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [heat, setHeat] = useState(1);
   const [repeat, setRepeat] = useState(true);
@@ -75,11 +274,72 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
   const [rush, setRush] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [knockingOut, setKnockingOut] = useState(false);
 
   const shape = shapes[kind];
   const color = colors[kind];
   const sel = layers.find((l) => l.id === selected) ?? null;
   const svgUid = "mk";
+
+  const pushHistory = useCallback((snapshot: Layer[]) => {
+    setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), snapshot]);
+    setFuture([]);
+  }, []);
+
+  const commitLayers = useCallback(
+    (updater: (prev: Layer[]) => Layer[]) => {
+      setLayers((prev) => {
+        const next = updater(prev);
+        if (next !== prev) pushHistory(prev);
+        return next;
+      });
+    },
+    [pushHistory],
+  );
+
+  const undo = useCallback(() => {
+    setPast((p) => {
+      if (p.length === 0) return p;
+      const previous = p[p.length - 1];
+      setLayers((curr) => {
+        setFuture((f) => [curr, ...f.slice(0, MAX_HISTORY - 1)]);
+        return previous;
+      });
+      setSelected(null);
+      return p.slice(0, -1);
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setLayers((curr) => {
+        setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), curr]);
+        return next;
+      });
+      setSelected(null);
+      return f.slice(1);
+    });
+  }, []);
+
+  // میان‌برهای صفحه‌کلید برای بازگشت و جلو رفتن (Ctrl/Cmd + Z)
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, [undo, redo]);
 
   // تنظیم حالت ماگ جادویی: پیش‌فرض سرد
   useEffect(() => {
@@ -87,35 +347,103 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     setHeat(kind === "magic-mug" ? 0 : 1);
   }, [kind]);
 
+  // اعمال تنظیمات منتقل‌شده از پرس زنده صفحه اصلی
+  useEffect(() => {
+    if (!preset) return;
+    const targetKind = preset.kind ?? kind;
+    if (preset.kind) setKind(preset.kind);
+    const targetColor = preset.color ?? colors[targetKind];
+    if (preset.color) {
+      setColors((cs) => ({ ...cs, [targetKind]: preset.color! }));
+    }
+    if (preset.text) {
+      const a = shapes[targetKind].area;
+      const layer: TextLayer = {
+        id: uid("txt"),
+        type: "text",
+        text: preset.text,
+        font: "lalezar",
+        color: targetKind === "magic-mug" ? "#0b1638" : isDark(targetColor) ? "#ffffff" : "#0b1638",
+        size: targetKind === "lanyard" ? 22 : 30,
+        bold: false,
+        x: a.x + a.w / 2,
+        y: a.y + a.h / 2,
+        rot: 0,
+      };
+      setLayers((prev) => (prev.length === 0 ? [layer] : prev));
+      setSelected(layer.id);
+      setNotice("تنظیمات پرس صفحه اصلی روی بوم بارگذاری شد.");
+    }
+    // فقط هنگام رسیدن preset جدید
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset?.nonce]);
+
   const addImageLayer = useCallback(
-    (src: string, name: string) => {
+    async (src: string, name: string, opts?: { targetKind?: MockupKind; autoKnockout?: boolean }) => {
+      const activeKind = opts?.targetKind ?? kind;
+      const activeColor = colors[activeKind];
+      const shouldKnockout = Boolean(opts?.autoKnockout && !src.startsWith("data:image/svg+xml"));
+
+      let finalSrc = src;
+      if (shouldKnockout) {
+        setKnockingOut(true);
+        try {
+          finalSrc = await knockoutBackground(src, 46);
+        } catch {
+          finalSrc = src;
+        } finally {
+          setKnockingOut(false);
+        }
+      }
+
       const img = new Image();
       img.onload = () => {
-        const a = shapes[kind].area;
+        const a = shapes[activeKind].area;
         const aspect = img.naturalWidth / Math.max(1, img.naturalHeight) || 1;
-        let w = a.w * 0.8;
+        let w = a.w * 0.84;
         let h = w / aspect;
-        if (h > a.h * 0.8) {
-          h = a.h * 0.8;
+        if (h > a.h * 0.84) {
+          h = a.h * 0.84;
           w = h * aspect;
         }
-        if (kind === "lanyard") {
-          h = a.h * 0.8;
+        if (activeKind === "lanyard") {
+          h = a.h * 0.82;
           w = h * aspect;
         }
-        const layer: Layer = { id: uid("img"), type: "image", src, name, x: a.x + a.w / 2, y: a.y + a.h / 2, w, h, rot: 0 };
-        setLayers((ls) => [...ls, layer]);
+        const layer: ImageLayer = {
+          id: uid("img"),
+          type: "image",
+          src: finalSrc,
+          originalSrc: src,
+          knockout: shouldKnockout,
+          knockoutTolerance: 46,
+          blend: !shouldKnockout && !isDark(activeColor) && !src.startsWith("data:image/svg+xml") ? "multiply" : "normal",
+          name,
+          x: a.x + a.w / 2,
+          y: a.y + a.h / 2,
+          w,
+          h,
+          rot: 0,
+        };
+        commitLayers((ls) => [...ls, layer]);
         setSelected(layer.id);
+        if (shouldKnockout) {
+          setNotice("پس‌زمینه سفید طرح به صورت خودکار برای پارچه تیره حذف شد.");
+        }
       };
       img.onerror = () => setUploadError("فایل تصویر قابل خواندن نیست.");
-      img.src = src;
+      img.src = finalSrc;
     },
-    [kind],
+    [kind, colors, commitLayers],
   );
 
   // دریافت طرح از تولیدکننده AI
   useEffect(() => {
-    if (incoming) addImageLayer(incoming.image, incoming.title);
+    if (!incoming) return;
+    const targetKind = incoming.product ?? kind;
+    const targetColor = colors[targetKind];
+    const autoKnockout = incoming.format === "png" && isDark(targetColor);
+    void addImageLayer(incoming.image, incoming.title, { targetKind, autoKnockout });
     // فقط هنگام رسیدن طرح جدید
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming?.nonce]);
@@ -138,13 +466,14 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     const layer = layers.find((l) => l.id === id);
     if (!layer) return;
     setSelected(id);
-    drag.current = { mode, id, start: toSvg(e), orig: layer };
+    drag.current = { mode, id, start: toSvg(e), orig: layer, snapshot: layers, moved: false };
     svgRef.current?.setPointerCapture(e.pointerId);
   };
 
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
+    d.moved = true;
     const p = toSvg(e);
     const o = d.orig;
     setLayers((ls) =>
@@ -168,24 +497,34 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
   };
 
   const endDrag = (e: React.PointerEvent) => {
-    if (drag.current) svgRef.current?.releasePointerCapture(e.pointerId);
+    if (drag.current) {
+      if (drag.current.moved) pushHistory(drag.current.snapshot);
+      svgRef.current?.releasePointerCapture(e.pointerId);
+    }
     drag.current = null;
   };
 
-  const update = (id: string, patch: Partial<Layer>) => setLayers((ls) => ls.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)));
+  const update = (id: string, patch: Partial<Layer>, recordHistory = false) => {
+    const apply = (ls: Layer[]) => ls.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l));
+    if (recordHistory) commitLayers(apply);
+    else setLayers(apply);
+  };
+
   const remove = (id: string) => {
-    setLayers((ls) => ls.filter((l) => l.id !== id));
+    commitLayers((ls) => ls.filter((l) => l.id !== id));
     setSelected(null);
   };
+
   const duplicate = (id: string) => {
     const l = layers.find((x) => x.id === id);
     if (!l) return;
     const copy = { ...l, id: uid(l.type), x: l.x + 14, y: l.y + 14 } as Layer;
-    setLayers((ls) => [...ls, copy]);
+    commitLayers((ls) => [...ls, copy]);
     setSelected(copy.id);
   };
+
   const move = (id: string, dir: 1 | -1) =>
-    setLayers((ls) => {
+    commitLayers((ls) => {
       const i = ls.findIndex((l) => l.id === id);
       const j = i + dir;
       if (i < 0 || j < 0 || j >= ls.length) return ls;
@@ -193,23 +532,40 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
       [next[i], next[j]] = [next[j], next[i]];
       return next;
     });
-  const center = (id: string) => update(id, { x: shape.area.x + shape.area.w / 2, y: shape.area.y + shape.area.h / 2 });
+
+  const center = (id: string) => update(id, { x: shape.area.x + shape.area.w / 2, y: shape.area.y + shape.area.h / 2 }, true);
+
+  const toggleKnockout = async (layer: ImageLayer, enabled: boolean, tolerance = layer.knockoutTolerance) => {
+    if (!enabled) {
+      update(layer.id, { src: layer.originalSrc, knockout: false, knockoutTolerance: tolerance }, true);
+      return;
+    }
+    setKnockingOut(true);
+    try {
+      const processed = await knockoutBackground(layer.originalSrc, tolerance);
+      update(layer.id, { src: processed, knockout: true, knockoutTolerance: tolerance, blend: "normal" }, true);
+    } catch {
+      setUploadError("حذف پس‌زمینه برای این تصویر انجام نشد.");
+    } finally {
+      setKnockingOut(false);
+    }
+  };
 
   const addText = () => {
     const a = shape.area;
-    const layer: Layer = {
+    const layer: TextLayer = {
       id: uid("txt"),
       type: "text",
       text: "چاپی نیک",
       font: "lalezar",
-      color: isDark(color) ? "#ffffff" : "#0e1118",
+      color: kind === "magic-mug" ? "#0b1638" : isDark(color) ? "#ffffff" : "#0e1118",
       size: kind === "lanyard" ? 22 : 30,
       bold: false,
       x: a.x + a.w / 2,
       y: a.y + a.h / 2,
       rot: 0,
     };
-    setLayers((ls) => [...ls, layer]);
+    commitLayers((ls) => [...ls, layer]);
     setSelected(layer.id);
   };
 
@@ -219,7 +575,7 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) return setUploadError("فقط فایل‌های PNG، JPG، WEBP و SVG پشتیبانی می‌شوند.");
     if (file.size > 10 * 1024 * 1024) return setUploadError("حجم فایل باید کمتر از ۱۰ مگابایت باشد.");
     const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" && addImageLayer(reader.result, file.name);
+    reader.onload = () => typeof reader.result === "string" && void addImageLayer(reader.result, file.name);
     reader.readAsDataURL(file);
   };
 
@@ -243,7 +599,7 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     const map: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (map[e.key]) {
       e.preventDefault();
-      update(sel.id, { x: sel.x + map[e.key][0], y: sel.y + map[e.key][1] });
+      update(sel.id, { x: sel.x + map[e.key][0], y: sel.y + map[e.key][1] }, true);
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       remove(sel.id);
@@ -321,7 +677,11 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
       ...layers.map((l) => {
         const b = layerBox(l);
         const dims = `${faNum(b.w * cmPerUnit)}×${faNum(b.h * cmPerUnit)} سانتی‌متر`;
-        return l.type === "image" ? `طرح «${l.name.slice(0, 30)}» حدود ${dims}، چرخش ${faNum(l.rot)}°` : `متن «${l.text}» با فونت ${fonts.find((f) => f.id === l.font)?.name}، رنگ ${l.color}`;
+        if (l.type === "image") {
+          const flags = [l.knockout ? "بدون پس‌زمینه" : null, l.blend === "multiply" ? "ادغام بافت" : null].filter(Boolean).join("، ");
+          return `طرح «${l.name.slice(0, 30)}» حدود ${dims}، چرخش ${faNum(l.rot)}°${flags ? ` (${flags})` : ""}`;
+        }
+        return `متن «${l.text}» با فونت ${fonts.find((f) => f.id === l.font)?.name}، رنگ ${l.color}`;
       }),
       ...(kind === "lanyard" ? [repeat ? "طرح به صورت تکراری در طول بند" : "طرح تکی روی بند"] : []),
     ];
@@ -354,7 +714,16 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     if (l.type === "image") {
       const copies = kind === "lanyard" && repeat ? Array.from({ length: 13 }, (_, i) => (i - 6) * (l.w + 18)) : [0];
       return copies.map((off) => (
-        <image key={off} href={l.src} x={-l.w / 2 + off} y={-l.h / 2} width={l.w} height={l.h} preserveAspectRatio="xMidYMid meet" />
+        <image
+          key={off}
+          href={l.src}
+          x={-l.w / 2 + off}
+          y={-l.h / 2}
+          width={l.w}
+          height={l.h}
+          preserveAspectRatio="xMidYMid meet"
+          style={l.blend === "multiply" ? { mixBlendMode: "multiply" } : undefined}
+        />
       ));
     }
     const fontCss = fonts.find((f) => f.id === l.font)?.css ?? fonts[0].css;
@@ -381,26 +750,50 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
       {/* بوم */}
       <div className="card relative overflow-hidden p-3 sm:p-4">
-        <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="انتخاب محصول پایه">
-          {kinds.map((k) => (
+        <div className="mb-3 flex items-center gap-2">
+          <div className="no-scrollbar flex flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label="انتخاب محصول پایه">
+            {kinds.map((k) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={kind === k}
+                onClick={() => {
+                  setKind(k);
+                  setSelected(null);
+                  setNotice(null);
+                }}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition",
+                  kind === k ? "bg-ink-950 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100",
+                )}
+              >
+                {k === "magic-mug" && <Flame className="h-3.5 w-3.5 text-orange-400" />}
+                {shapes[k].label}
+              </button>
+            ))}
+          </div>
+          <div className="flex shrink-0 items-center gap-1 rounded-xl bg-ink-50 p-1">
             <button
-              key={k}
-              role="tab"
-              aria-selected={kind === k}
-              onClick={() => {
-                setKind(k);
-                setSelected(null);
-                setNotice(null);
-              }}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition",
-                kind === k ? "bg-ink-950 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100",
-              )}
+              type="button"
+              onClick={undo}
+              disabled={past.length === 0}
+              className="rounded-lg p-1.5 text-ink-600 transition hover:bg-white disabled:opacity-35"
+              title="بازگشت (Ctrl+Z)"
+              aria-label="بازگشت به مرحله قبل"
             >
-              {k === "magic-mug" && <Flame className="h-3.5 w-3.5 text-orange-400" />}
-              {shapes[k].label}
+              <Undo2 className="h-4 w-4" />
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={redo}
+              disabled={future.length === 0}
+              className="rounded-lg p-1.5 text-ink-600 transition hover:bg-white disabled:opacity-35"
+              title="جلو رفتن (Ctrl+Shift+Z)"
+              aria-label="تکرار مرحله بعد"
+            >
+              <Redo2 className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="relative aspect-square w-full overflow-hidden rounded bg-field">
@@ -452,6 +845,14 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
                 );
               })()}
           </svg>
+
+          {knockingOut && (
+            <div className="absolute inset-0 grid place-items-center bg-white/50 backdrop-blur-[2px]">
+              <span className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-ink-900">
+                <Loader2 className="h-4 w-4 animate-spin text-brand-600" /> در حال حذف پس‌زمینه طرح...
+              </span>
+            </div>
+          )}
 
           {/* افکت بخار ماگ جادویی */}
           {kind === "magic-mug" && heat > 0.2 && (
@@ -543,7 +944,7 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
                   {fonts.map((f) => (
                     <button
                       key={f.id}
-                      onClick={() => update(sel.id, { font: f.id })}
+                      onClick={() => update(sel.id, { font: f.id }, true)}
                       className={cn("rounded-lg border px-1 py-2 text-sm", sel.font === f.id ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200")}
                       style={{ fontFamily: f.css }}
                     >
@@ -553,7 +954,7 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
                 </div>
                 <div className="flex items-center gap-2">
                   <input type="color" value={sel.color} onChange={(e) => update(sel.id, { color: e.target.value })} className="h-9 w-12 cursor-pointer rounded-lg" aria-label="رنگ متن" />
-                  <button onClick={() => update(sel.id, { bold: !sel.bold })} className={cn("grid h-9 w-9 place-items-center rounded-lg border", sel.bold ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200")} aria-label="پررنگ" aria-pressed={sel.bold}>
+                  <button onClick={() => update(sel.id, { bold: !sel.bold }, true)} className={cn("grid h-9 w-9 place-items-center rounded-lg border", sel.bold ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200")} aria-label="پررنگ" aria-pressed={sel.bold}>
                     <Bold className="h-4 w-4" />
                   </button>
                   <label className="flex flex-1 items-center gap-2 text-xs text-ink-600">
@@ -564,20 +965,66 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
               </>
             )}
             {sel.type === "image" && (
-              <label className="flex items-center gap-2 text-xs text-ink-600">
-                اندازه
-                <input
-                  type="range"
-                  min={10}
-                  max={400}
-                  value={Math.round(sel.w)}
-                  onChange={(e) => {
-                    const w = Number(e.target.value);
-                    update(sel.id, { w, h: (sel.h / sel.w) * w });
-                  }}
-                  className="flex-1 accent-brand-600"
-                />
-              </label>
+              <>
+                <label className="flex items-center gap-2 text-xs text-ink-600">
+                  اندازه
+                  <input
+                    type="range"
+                    min={10}
+                    max={400}
+                    value={Math.round(sel.w)}
+                    onChange={(e) => {
+                      const w = Number(e.target.value);
+                      update(sel.id, { w, h: (sel.h / sel.w) * w });
+                    }}
+                    className="flex-1 accent-brand-600"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={knockingOut}
+                    onClick={() => void toggleKnockout(sel, !sel.knockout)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-bold transition",
+                      sel.knockout ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200 bg-white/70 text-ink-700 hover:bg-ink-50",
+                    )}
+                  >
+                    <Eraser className="h-3.5 w-3.5" />
+                    {sel.knockout ? "پس‌زمینه حذف شد" : "حذف پس‌زمینه سفید"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update(sel.id, { blend: sel.blend === "multiply" ? "normal" : "multiply" }, true)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-bold transition",
+                      sel.blend === "multiply" ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200 bg-white/70 text-ink-700 hover:bg-ink-50",
+                    )}
+                    title="برای پارچه‌های روشن، پس‌زمینه سفید را محو و بافت پارچه را نمایان می‌کند"
+                  >
+                    <Blend className="h-3.5 w-3.5" />
+                    ادغام با بافت
+                  </button>
+                </div>
+
+                {sel.knockout && (
+                  <label className="flex items-center gap-2 text-[11px] text-ink-600">
+                    حساسیت حذف
+                    <input
+                      type="range"
+                      min={15}
+                      max={95}
+                      value={sel.knockoutTolerance}
+                      onChange={(e) => update(sel.id, { knockoutTolerance: Number(e.target.value) })}
+                      onPointerUp={(e) => void toggleKnockout(sel, true, Number((e.target as HTMLInputElement).value))}
+                      onKeyUp={(e) => void toggleKnockout(sel, true, Number((e.target as HTMLInputElement).value))}
+                      className="flex-1 accent-brand-600"
+                    />
+                    <span className="w-7 text-left font-bold">{faNum(sel.knockoutTolerance)}</span>
+                  </label>
+                )}
+              </>
             )}
             <label className="flex items-center gap-2 text-xs text-ink-600">
               <RotateCw className="h-3.5 w-3.5" /> چرخش
@@ -656,4 +1103,3 @@ export function MockupCanvas({ incoming }: { incoming?: IncomingDesign | null })
     </div>
   );
 }
-

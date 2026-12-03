@@ -1,17 +1,37 @@
-import { allProducts, categories, printMethods } from "@/data/products";
+import { allProducts, categories, getProduct, printMethods, type PrintMethodId } from "@/data/products";
 import { company } from "@/data/company";
-import { faNum, normalizeFa, toFaDigits } from "./format";
-import { bulkTiers } from "./pricing";
+import { faNum, normalizeFa, toEnDigits, toFaDigits } from "./format";
+import { bulkTiers, calculateQuote, MAX_QTY } from "./pricing";
+
+type CatalogProduct = (typeof allProducts)[number];
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
+export interface QuoteSuggestion {
+  productSlug: string;
+  productName: string;
+  categorySlug: string;
+  materialId: string;
+  materialName: string;
+  methodId: PrintMethodId;
+  methodName: string;
+  qty: number;
+  unit: string;
+  rush: boolean;
+  unitPrice: number;
+  total: number;
+  leadDays: number;
+  specs?: string[];
+}
+
 export interface AdvisorReply {
   reply: string;
   suggestions: string[];
   products?: Array<{ slug: string; name: string; categorySlug: string; basePrice: number }>;
+  quote?: QuoteSuggestion;
 }
 
 /** خلاصه کامل کاتالوگ برای دستورالعمل سیستمی مدل */
@@ -23,7 +43,7 @@ export function catalogContext(): string {
         c.products
           .map(
             (p) =>
-              `- ${p.name} | جنس: ${p.materials.map((m) => m.name).join("، ")} | روش: ${p.methods
+              `- [${p.slug}] ${p.name} | جنس: ${p.materials.map((m) => m.name).join("، ")} | روش: ${p.methods
                 .map((m) => printMethods[m].short)
                 .join("، ")} | از ${faNum(p.basePrice)} تومان/${p.unit} | حداقل ${faNum(p.minQty)} | ${faNum(p.leadDays)} روز کاری`,
           )
@@ -57,7 +77,53 @@ export function advisorSystemPrompt(): string {
 # کاتالوگ
 ${catalogContext()}
 
-خروجی را فقط به صورت JSON با این ساختار بده: {"reply": "متن پاسخ", "suggestions": ["حداکثر ۳ سؤال پیشنهادی کوتاه بعدی"]}`;
+خروجی را فقط به صورت JSON با این ساختار بده:
+{"reply": "متن پاسخ", "suggestions": ["حداکثر ۳ سؤال پیشنهادی کوتاه بعدی"], "quoteAction": null | {"productSlug": "اسلاگ دقیق از براکت کاتالوگ", "qty": عدد, "methodId": "اختیاری: silk|sublimation|dtf|embroidery|jacquard|laser|uv", "rush": false, "note": "توضیح کوتاه اختیاری مثلاً رنگ مشکی"}}`;
+}
+
+export function buildQuoteSuggestion(input: {
+  product: CatalogProduct;
+  qty?: number;
+  materialId?: string;
+  methodId?: PrintMethodId;
+  rush?: boolean;
+  specs?: string[];
+}): QuoteSuggestion {
+  const { product } = input;
+  const material = product.materials.find((m) => m.id === input.materialId) ?? product.materials[0];
+  const methodId = input.methodId && product.methods.includes(input.methodId) ? input.methodId : product.methods[0];
+  const qty = Math.min(MAX_QTY, Math.max(product.minQty, Math.round(input.qty ?? Math.max(product.minQty, 50))));
+  const rush = Boolean(input.rush);
+  const q = calculateQuote({ product, materialId: material.id, methodId, qty, rush });
+  return {
+    productSlug: product.slug,
+    productName: product.name,
+    categorySlug: product.categorySlug,
+    materialId: material.id,
+    materialName: material.name,
+    methodId,
+    methodName: printMethods[methodId].name,
+    qty,
+    unit: product.unit,
+    rush,
+    unitPrice: q.unitPrice,
+    total: q.total,
+    leadDays: q.leadDays,
+    specs: input.specs?.length ? input.specs : undefined,
+  };
+}
+
+export function buildQuoteFromAction(action: unknown): QuoteSuggestion | undefined {
+  if (!action || typeof action !== "object") return undefined;
+  const a = action as Record<string, unknown>;
+  if (typeof a.productSlug !== "string") return undefined;
+  const product = getProduct(a.productSlug);
+  if (!product) return undefined;
+  const qty = typeof a.qty === "number" && Number.isFinite(a.qty) ? a.qty : undefined;
+  const methodId = typeof a.methodId === "string" && a.methodId in printMethods ? (a.methodId as PrintMethodId) : undefined;
+  const rush = a.rush === true;
+  const note = typeof a.note === "string" && a.note.trim() ? [a.note.trim().slice(0, 120)] : undefined;
+  return buildQuoteSuggestion({ product, qty, methodId, rush, specs: note });
 }
 
 // ───────────── حالت دمو: پاسخ‌گوی دانش‌محور بدون نیاز به API ─────────────
@@ -100,6 +166,59 @@ function findProducts(q: string) {
     .filter((x) => x.score >= 1)
     .sort((a, b) => b.score - a.score);
   return scored.slice(0, 3).map((x) => x.p);
+}
+
+function extractQuoteSuggestion(
+  rawText: string,
+  q: string,
+  found: CatalogProduct[],
+  explicitQty?: number,
+): QuoteSuggestion | undefined {
+  if (found.length === 0) return undefined;
+  const priceIntent =
+    Boolean(explicitQty) ||
+    has(q, "قیمت", "چند", "هزینه", "تومان", "سفارش", "میخوام", "می خواهم", "پیش فاکتور", "استعلام", "مشکی", "تیره");
+  if (!priceIntent) return undefined;
+
+  const product = found[0];
+  const enText = toEnDigits(rawText);
+  const parsedQtyMatch = enText.match(/(\d[\d,]*)\s*(تا|عدد|متر|تیشرت|تی\s*شرت|ماگ|بند|پرچم|کلاه|شال|ساک|کیسه)?/);
+  const qty = explicitQty ?? (parsedQtyMatch ? Number(parsedQtyMatch[1].replace(/,/g, "")) : undefined);
+
+  let methodId: PrintMethodId | undefined;
+  if (has(q, "سیلک", "شابلون")) methodId = "silk";
+  else if (has(q, "سابلیمیشن")) methodId = "sublimation";
+  else if (has(q, "dtf", "دی تی اف")) methodId = "dtf";
+  else if (has(q, "گلدوزی")) methodId = "embroidery";
+  else if (has(q, "ژاکارد")) methodId = "jacquard";
+  else if (has(q, "لیزر")) methodId = "laser";
+  else if (has(q, "uv", "یو وی")) methodId = "uv";
+
+  const dark = has(q, "مشکی", "تیره", "سرمه");
+  if (!methodId && dark) {
+    if (qty && qty >= 500 && product.methods.includes("silk")) methodId = "silk";
+    else if (product.methods.includes("dtf")) methodId = "dtf";
+  }
+
+  const matchedMat = product.materials.find((m) => {
+    const words = normalizeFa(m.name).split(" ").filter((w) => w.length > 2);
+    return words.some((w) => q.includes(w));
+  });
+
+  const rush = has(q, "فوری", "عجله", "24 ساعت", "۲۴ ساعت", "سریع");
+  const specs: string[] = [];
+  if (has(q, "مشکی")) specs.push("رنگ پیشنهادی: مشکی");
+  else if (has(q, "سفید")) specs.push("رنگ پیشنهادی: سفید");
+  else if (has(q, "سرمه")) specs.push("رنگ پیشنهادی: سرمه‌ای");
+
+  return buildQuoteSuggestion({
+    product,
+    qty: qty && Number.isFinite(qty) && qty > 0 ? qty : undefined,
+    materialId: matchedMat?.id,
+    methodId,
+    rush,
+    specs,
+  });
 }
 
 export function demoAdvisorReply(messages: ChatMessage[]): AdvisorReply {
@@ -145,7 +264,7 @@ export function demoAdvisorReply(messages: ChatMessage[]): AdvisorReply {
   }
 
   // پیشنهاد روش بر اساس تیراژ و رنگ پارچه
-  const qtyMatch = q.match(/(\d[\d,]*)\s*(تا|عدد|تیشرت|ماگ|بند|پرچم|کلاه)?/);
+  const qtyMatch = toEnDigits(q).match(/(\d[\d,]*)\s*(تا|عدد|متر|تیشرت|ماگ|بند|پرچم|کلاه)?/);
   const qty = qtyMatch ? Number(qtyMatch[1].replace(/,/g, "")) : undefined;
   if (has(q, "تیشرت", "تی شرت", "لباس") && (has(q, "مشکی", "تیره", "سرمه", "رنگی") || qty)) {
     const dark = has(q, "مشکی", "تیره", "سرمه");
@@ -250,5 +369,6 @@ export function demoAdvisorReply(messages: ChatMessage[]): AdvisorReply {
     suggestions = ["محصولات پرفروش", "هدیه سازمانی پیشنهادی", "فرق سیلک و DTF"];
   }
 
-  return { reply: parts.join("\n\n"), suggestions: suggestions.slice(0, 3), products };
+  const quote = extractQuoteSuggestion(last, q, found, qty);
+  return { reply: parts.join("\n\n"), suggestions: suggestions.slice(0, 3), products, quote };
 }

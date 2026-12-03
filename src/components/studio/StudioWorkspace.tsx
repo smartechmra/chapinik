@@ -2,28 +2,49 @@
 
 import { useEffect, useState } from "react";
 import { Bot, FileSearch, Wand2 } from "lucide-react";
+import type { MockupKind } from "@/data/products";
 import { cn } from "@/lib/format";
 import { AiPromptGenerator } from "./AiPromptGenerator";
-import { MockupCanvas, type IncomingDesign } from "./MockupCanvas";
+import { MockupCanvas, type IncomingDesign, type MockupPreset } from "./MockupCanvas";
 import { PrintFileInspector } from "./PrintFileInspector";
 import { AdvisorChat } from "./AdvisorChat";
 import { SmartQuoteCalculator } from "@/components/pricing/SmartQuoteCalculator";
+import { shapes } from "./productShapes";
 
 type Tool = "design" | "inspector" | "advisor";
 
 const tools: Array<{ id: Tool; title: string; sub: string; icon: typeof Wand2 }> = [
   { id: "design", title: "طراح هوشمند و موکاپ زنده", sub: "Text-to-Design + بوم تعاملی", icon: Wand2 },
-  { id: "inspector", title: "بازرس کیفیت فایل چاپ", sub: "DPI، Bleed و روش چاپ", icon: FileSearch },
+  { id: "inspector", title: "بازرس کیفیت فایل چاپ", sub: "DPI، Bleed و بررسی بصری", icon: FileSearch },
   { id: "advisor", title: "مشاور چاپ و قیمت لحظه‌ای", sub: "چت‌بات + ماشین‌حساب پلکانی", icon: Bot },
 ];
 
 export function StudioWorkspace() {
   const [tool, setTool] = useState<Tool>("design");
+  const [selectedKind, setSelectedKind] = useState<MockupKind>("tshirt");
+  const [preset, setPreset] = useState<MockupPreset | null>(null);
   const [incoming, setIncoming] = useState<IncomingDesign | null>(null);
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tool");
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tool");
     if (t === "inspector" || t === "advisor" || t === "design") setTool(t);
+
+    const rawProduct = params.get("product");
+    const validKind = rawProduct && rawProduct in shapes ? (rawProduct as MockupKind) : undefined;
+    const rawColor = params.get("color");
+    const validColor = rawColor && /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : undefined;
+    const rawText = params.get("text")?.trim().slice(0, 40);
+
+    if (validKind || validColor || rawText) {
+      if (validKind) setSelectedKind(validKind);
+      setPreset({
+        kind: validKind,
+        color: validColor,
+        text: rawText || undefined,
+        nonce: Date.now(),
+      });
+    }
   }, []);
 
   const choose = (t: Tool) => {
@@ -63,13 +84,16 @@ export function StudioWorkspace() {
         {/* ابزار طراحی همیشه mount می‌ماند تا لایه‌های بوم از دست نروند */}
         <div className={cn("space-y-6", tool !== "design" && "hidden")}>
           <AiPromptGenerator
+            product={selectedKind}
+            onProductChange={setSelectedKind}
             onUse={(d) => {
-              setIncoming({ image: d.image, title: d.title, nonce: Date.now() });
+              if (d.product) setSelectedKind(d.product);
+              setIncoming({ image: d.image, title: d.title, product: d.product, format: d.format, nonce: Date.now() });
               document.getElementById("mockup")?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           />
           <div id="mockup" className="scroll-mt-24">
-            <MockupCanvas incoming={incoming} />
+            <MockupCanvas incoming={incoming} preset={preset} kind={selectedKind} onKindChange={setSelectedKind} />
           </div>
         </div>
         {tool === "inspector" && <PrintFileInspector />}

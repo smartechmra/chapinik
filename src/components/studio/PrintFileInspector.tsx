@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, FileSearch, Loader2, ScanLine, Upload, Wrench, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, FileSearch, Loader2, ScanLine, Upload, Wrench, XCircle } from "lucide-react";
 import { printTargets, type ImageMetrics, type InspectReport } from "@/lib/inspect";
 import { cn, faNum, toEnDigits } from "@/lib/format";
 
-/** تحلیل پیکسلی تصویر در مرورگر — فایل اصلی هرگز به سرور ارسال نمی‌شود */
-async function measure(file: File, src: string): Promise<ImageMetrics> {
+/** تحلیل پیکسلی تصویر در مرورگر + ساخت پیش‌نمایش کم‌حجم برای بررسی بصری هوش مصنوعی */
+async function measure(file: File, src: string): Promise<{ metrics: ImageMetrics; previewDataUrl: string | null }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);
@@ -75,19 +75,51 @@ async function measure(file: File, src: string): Promise<ImageMetrics> {
     }
   }
 
+  // ساخت پیش‌نمایش کم‌حجم (حداکثر ۶۴۰ پیکسل) برای بررسی بصری با Gemini
+  let previewDataUrl: string | null = null;
+  try {
+    const pScale = Math.min(1, 640 / Math.max(width, height));
+    const pw = Math.max(1, Math.round(width * pScale));
+    const ph = Math.max(1, Math.round(height * pScale));
+    const pCanvas = document.createElement("canvas");
+    pCanvas.width = pw;
+    pCanvas.height = ph;
+    const pCtx = pCanvas.getContext("2d");
+    if (pCtx) {
+      if (transparent / total > 0.02) {
+        // شطرنجی خنثی ملایم یا حفظ PNG برای تشخیص شفافیت
+        pCtx.drawImage(img, 0, 0, pw, ph);
+        previewDataUrl = pCanvas.toDataURL("image/png");
+        if (previewDataUrl.length > 900_000) {
+          previewDataUrl = pCanvas.toDataURL("image/jpeg", 0.8);
+        }
+      } else {
+        pCtx.fillStyle = "#ffffff";
+        pCtx.fillRect(0, 0, pw, ph);
+        pCtx.drawImage(img, 0, 0, pw, ph);
+        previewDataUrl = pCanvas.toDataURL("image/jpeg", 0.82);
+      }
+    }
+  } catch {
+    previewDataUrl = null;
+  }
+
   return {
-    fileName: file.name,
-    mime: file.type || "image/png",
-    fileSizeKb: Math.round(file.size / 1024),
-    width,
-    height,
-    isVector,
-    transparentRatio: transparent / total,
-    uniqueColors: bins.size,
-    dominantColors,
-    avgLuminance: opaque ? lumSum / opaque : 1,
-    edgeContentRatio: edge ? edgeContent / edge : 0,
-    photoLike: significant > 48,
+    metrics: {
+      fileName: file.name,
+      mime: file.type || "image/png",
+      fileSizeKb: Math.round(file.size / 1024),
+      width,
+      height,
+      isVector,
+      transparentRatio: transparent / total,
+      uniqueColors: bins.size,
+      dominantColors,
+      avgLuminance: opaque ? lumSum / opaque : 1,
+      edgeContentRatio: edge ? edgeContent / edge : 0,
+      photoLike: significant > 48,
+    },
+    previewDataUrl,
   };
 }
 
@@ -101,6 +133,8 @@ export function PrintFileInspector() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ file: File; src: string } | null>(null);
   const [metrics, setMetrics] = useState<ImageMetrics | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [useVision, setUseVision] = useState(true);
   const [targetId, setTargetId] = useState(printTargets[0].id);
   const [garment, setGarment] = useState<"light" | "dark">("light");
   const [qty, setQty] = useState(100);
@@ -121,10 +155,13 @@ export function PrintFileInspector() {
     if (file) URL.revokeObjectURL(file.src);
     setFile({ file: f, src });
     try {
-      setMetrics(await measure(f, src));
+      const measured = await measure(f, src);
+      setMetrics(measured.metrics);
+      setPreviewDataUrl(measured.previewDataUrl);
     } catch (e) {
       setError((e as Error).message);
       setMetrics(null);
+      setPreviewDataUrl(null);
     }
   };
 
@@ -136,7 +173,13 @@ export function PrintFileInspector() {
       const res = await fetch("/api/ai/inspect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ metrics, targetId, garment, qty }),
+        body: JSON.stringify({
+          metrics,
+          targetId,
+          garment,
+          qty,
+          previewDataUrl: useVision ? previewDataUrl : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "خطا در بررسی فایل");
@@ -218,12 +261,23 @@ export function PrintFileInspector() {
             <input inputMode="numeric" value={faNum(qty).replace(/٬/g, "")} onChange={(e) => setQty(Math.max(1, Math.min(100000, Number(toEnDigits(e.target.value).replace(/\D/g, "")) || 1)))} className="input" />
           </label>
         </div>
+        <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-ink-50 p-3 text-xs leading-5 text-ink-700">
+          <input type="checkbox" checked={useVision} onChange={(e) => setUseVision(e.target.checked)} className="mt-0.5 accent-brand-600" />
+          <span>
+            <strong className="block text-ink-900">بررسی بصری هوش مصنوعی (Vision)</strong>
+            ارسال یک پیش‌نمایش کم‌حجم برای تشخیص خطوط خیلی نازک، خوانایی متن و کنتراست واقعی.
+          </span>
+        </label>
         <button onClick={inspect} disabled={!metrics || loading} className="btn-primary w-full">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
           {loading ? "در حال بررسی..." : "بررسی فنی فایل"}
         </button>
         {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
-        <p className="text-[11px] leading-5 text-ink-400">تحلیل پیکسلی در مرورگر شما انجام می‌شود و فقط آمار فنی (نه خود فایل) برای گزارش ارسال می‌شود.</p>
+        <p className="text-[11px] leading-5 text-ink-400">
+          {useVision
+            ? "فایل اصلی شما ارسال نمی‌شود؛ فقط آمار فنی و یک پیش‌نمایش کوچک (حداکثر ۶۴۰ پیکسل) برای بررسی دقیق‌تر ارسال می‌شود."
+            : "تحلیل پیکسلی در مرورگر شما انجام می‌شود و فقط آمار فنی (بدون ارسال تصویر) بررسی می‌شود."}
+        </p>
       </div>
 
       <div className="card p-5 sm:p-6">
@@ -235,7 +289,7 @@ export function PrintFileInspector() {
               </div>
               <p className="text-sm font-bold text-ink-800">گزارش پیش از چاپ (Pre-Flight)</p>
               <p className="mt-2 text-xs leading-6 text-ink-500">
-                رزولوشن مؤثر (DPI)، تناسب ابعاد، حاشیه برش (Bleed)، پس‌زمینه و پیچیدگی رنگ فایل شما برای محصول انتخابی بررسی و بهترین روش چاپ پیشنهاد می‌شود.
+                رزولوشن مؤثر (DPI)، تناسب ابعاد، حاشیه برش (Bleed)، پس‌زمینه، خطوط ریز و خوانایی متن فایل شما برای محصول انتخابی بررسی و بهترین روش چاپ پیشنهاد می‌شود.
               </p>
             </div>
           </div>
@@ -260,12 +314,27 @@ export function PrintFileInspector() {
                 <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
                   {report.effectiveDpi > 0 && <span className="chip">رزولوشن مؤثر: {faNum(report.effectiveDpi)} DPI</span>}
                   <span className="chip">ابعاد چاپ: {faNum(report.printSizeCm.w)}×{faNum(report.printSizeCm.h)} سانتی‌متر</span>
-                  <span className={cn("chip", report.mode === "ai" && "!border-emerald-200 !bg-emerald-50 !text-emerald-700")}>{report.mode === "ai" ? "تحلیل Gemini" : "موتور قواعد چاپی نیک"}</span>
+                  <span className={cn("chip", report.mode === "ai" && "!border-emerald-200 !bg-emerald-50 !text-emerald-700")}>
+                    {report.visionAnalyzed ? "تحلیل بصری Gemini Vision" : report.mode === "ai" ? "تحلیل Gemini" : "موتور قواعد چاپی نیک"}
+                  </span>
                 </div>
               </div>
             </div>
 
             <p className="rounded bg-field p-4 text-[13px] leading-7 text-ink-800">{report.summary}</p>
+
+            {report.visionFindings && report.visionFindings.length > 0 && (
+              <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-brand-800">
+                  <Eye className="h-4 w-4 text-brand-600" /> مشاهدات بصری از خود تصویر
+                </p>
+                <ul className="list-disc space-y-1.5 pr-4 text-xs leading-6 text-ink-700 marker:text-brand-500">
+                  {report.visionFindings.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <ul className=" space-y-px rounded-2xl">
               {report.checks.map((c) => (

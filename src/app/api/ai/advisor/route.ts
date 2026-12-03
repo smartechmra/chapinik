@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAI, safeJson, TEXT_MODEL, withTimeout } from "@/lib/ai";
-import { advisorSystemPrompt, demoAdvisorReply, type AdvisorReply, type ChatMessage } from "@/lib/knowledge";
+import { advisorSystemPrompt, buildQuoteFromAction, demoAdvisorReply, type AdvisorReply, type ChatMessage } from "@/lib/knowledge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "پیامی برای پاسخ وجود ندارد." }, { status: 400 });
   }
 
-  // پاسخ دانش‌محور همیشه محاسبه می‌شود تا محصولات مرتبط (کارت‌ها) هم نمایش داده شوند
+  // پاسخ دانش‌محور همیشه محاسبه می‌شود تا محصولات مرتبط (کارت‌ها) و پیشنهاد قیمت آماده هم نمایش داده شوند
   const demo = demoAdvisorReply(messages);
   const ai = getAI();
   if (!ai) return NextResponse.json({ ...demo, mode: "demo" });
@@ -35,16 +35,18 @@ export async function POST(req: Request) {
       ai.models.generateContent({
         model: TEXT_MODEL,
         contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-        config: { systemInstruction: advisorSystemPrompt(), temperature: 0.5, responseMimeType: "application/json" },
+        config: { systemInstruction: advisorSystemPrompt(), responseMimeType: "application/json" },
       }),
       15000,
     );
-    const parsed = safeJson<Partial<AdvisorReply>>(res.text);
+    const parsed = safeJson<Partial<AdvisorReply> & { quoteAction?: unknown }>(res.text);
     if (!parsed?.reply) throw new Error("EMPTY_REPLY");
+    const quote = buildQuoteFromAction(parsed.quoteAction) ?? demo.quote;
     return NextResponse.json({
       reply: parsed.reply,
       suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 3) : demo.suggestions,
       products: demo.products,
+      quote,
       mode: "ai",
     });
   } catch (err) {

@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'mancirus@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOrderStatus(s) {
+      return s in ['submitted', 'reviewing', 'proofing', 'production', 'shipped', 'cancelled'];
+    }
+
+    function isTerminalStatus(s) {
+      return s in ['shipped', 'cancelled'];
+    }
+
+    function isValidMockup(m) {
+      return m in ['tshirt', 'mug', 'magic-mug', 'flag', 'lanyard', 'cap'];
+    }
+
+    // 3. Entity Validation Blueprints (called on BOTH create & update)
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'trackingCode', 'companyName', 'status',
+          'itemCount', 'totalAmount', 'maxLeadDays', 'note',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'trackingCode', 'companyName', 'status',
+          'itemCount', 'totalAmount', 'maxLeadDays', 'note',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.trackingCode is string && data.trackingCode.size() >= 10 && data.trackingCode.size() <= 20
+        && data.trackingCode.matches('^CNK-[A-Z0-9]{6,12}$')
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && isValidOrderStatus(data.status)
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 30
+        && (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0 && data.totalAmount <= 100000000000
+        && data.maxLeadDays is int && data.maxLeadDays >= 1 && data.maxLeadDays <= 60
+        && data.note is string && data.note.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'ownerId', 'productSlug', 'productName',
+          'materialName', 'methodName', 'qty', 'unit',
+          'rush', 'unitPrice', 'total', 'leadDays', 'specs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'ownerId', 'productSlug', 'productName',
+          'materialName', 'methodName', 'qty', 'unit',
+          'rush', 'unitPrice', 'total', 'leadDays', 'specs', 'createdAt'
+        ])
+        && data.orderId == orderId
+        && isValidId(data.ownerId)
+        && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 80
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.materialName is string && data.materialName.size() >= 1 && data.materialName.size() <= 80
+        && data.methodName is string && data.methodName.size() >= 1 && data.methodName.size() <= 80
+        && data.qty is int && data.qty >= 1 && data.qty <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && data.rush is bool
+        && (data.unitPrice is int || data.unitPrice is float) && data.unitPrice >= 0
+        && (data.total is int || data.total is float) && data.total >= 0
+        && data.leadDays is int && data.leadDays >= 1 && data.leadDays <= 60
+        && data.specs is list && data.specs.size() <= 10
+        && (data.specs.size() == 0 || (data.specs[0] is string && data.specs[0].size() <= 160))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrderContact(data, orderId) {
+      return data.keys().hasAll(['orderId', 'ownerId', 'contactName', 'phone', 'email', 'city', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'ownerId', 'contactName', 'phone', 'email', 'city', 'createdAt'])
+        && data.orderId == orderId
+        && isValidId(data.ownerId)
+        && data.contactName is string && data.contactName.size() >= 2 && data.contactName.size() <= 100
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24
+        && data.email is string && data.email.size() <= 120
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedDesign(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'prompt', 'mockup', 'thumbnail', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'prompt', 'mockup', 'thumbnail', 'createdAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.prompt is string && data.prompt.size() <= 400
+        && isValidMockup(data.mockup)
+        && data.thumbnail is string && data.thumbnail.size() <= 200000
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Admins Collection (Read-only self check; managed out-of-band)
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. B2B Orders Collection
+    match /orders/{orderId} {
+      allow get: if isVerified()
+        && isValidId(orderId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Secure List Query: zero get()/exists(), explicit resource.data check
+      allow list: if isVerified()
+        && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().trackingCode == orderId
+        && incoming().status == 'submitted'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(orderId)/private/contact);
+
+      allow update: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().trackingCode == existing().trackingCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin status progression (with override capability)
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Tier 2: Owner editing note while still in submitted state
+          (existing().ownerId == request.auth.uid
+            && !isTerminalStatus(existing().status)
+            && existing().status == 'submitted'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])) ||
+          // Tier 2: Owner cancelling a newly submitted order
+          (existing().ownerId == request.auth.uid
+            && !isTerminalStatus(existing().status)
+            && existing().status == 'submitted'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      // 5a. Order Line Items Subcollection (Master Gate)
+      match /items/{itemId} {
+        allow get: if isVerified()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && (get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid || isAdmin());
+
+        allow list: if isVerified()
+          && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerified()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && isValidOrderItem(incoming(), orderId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+
+      // 5b. Order Contact PII Subcollection (Split Collection Isolation + Master Gate)
+      match /private/{contactId} {
+        allow get: if isVerified()
+          && isValidId(orderId)
+          && contactId == 'contact'
+          && (get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid || isAdmin());
+
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(orderId)
+          && contactId == 'contact'
+          && isValidOrderContact(incoming(), orderId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 6. User Cloud-Saved Designs
+    match /users/{userId}/designs/{designId} {
+      allow get: if isVerified()
+        && isValidId(userId)
+        && isValidId(designId)
+        && request.auth.uid == userId;
+
+      allow list: if isVerified()
+        && existing().ownerId == request.auth.uid
+        && request.auth.uid == userId;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidId(designId)
+        && request.auth.uid == userId
+        && isValidSavedDesign(incoming(), userId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(userId)
+        && isValidId(designId)
+        && request.auth.uid == userId
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

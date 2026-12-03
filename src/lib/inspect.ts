@@ -75,6 +75,8 @@ export interface InspectReport {
   fixes: string[];
   summary: string;
   mode: "ai" | "demo";
+  visionAnalyzed?: boolean;
+  visionFindings?: string[];
 }
 
 const fa = (n: number, digits = 0) => n.toLocaleString("fa-IR", { maximumFractionDigits: digits });
