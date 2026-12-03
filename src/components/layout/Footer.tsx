@@ -13,6 +13,18 @@ const menu = [
   { href: "/contact", label: "نشانی و تماس" },
 ];
 
+const extra = [
+  { href: "/designs", label: "طرح‌های آماده" },
+  { href: "/prices", label: "تعرفه قیمت" },
+  { href: "/templates", label: "قالب‌های طراحی" },
+  { href: "/design-service", label: "سفارش طراحی" },
+  { href: "/wholesale", label: "همکاری و عمده" },
+  { href: "/orders", label: "پیگیری سفارش" },
+  { href: "/help", label: "راهنمای سفارش" },
+  { href: "/help#shipping", label: "روش‌های ارسال" },
+  { href: "/terms", label: "قوانین و مقررات" },
+];
+
 export function Footer() {
   const year = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(new Date());
   return (
@@ -38,7 +50,12 @@ export function Footer() {
             ))}
           </ul>
         </nav>
-        <div className="glass-dark mt-16 grid gap-8 rounded-3xl p-6 text-[14px] sm:grid-cols-2">
+        <ul className="mt-10 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[15px] sm:grid-cols-3">
+          {extra.map((m) => (
+            <li key={m.href}><Link href={m.href} className="text-ink-300 transition-colors hover:text-white">{m.label}</Link></li>
+          ))}
+        </ul>
+        <div className="glass-dark mt-12 grid gap-8 rounded-3xl p-6 text-[14px] sm:grid-cols-2">
           <div>
             <p className="font-bold">کارگاه</p>
             <p className="mt-2 leading-8 text-ink-300">{company.address}</p>

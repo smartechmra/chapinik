@@ -1,20 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { MessageCircle, Phone, X } from "lucide-react";
 import { company, telLink, waLink } from "@/data/company";
 import { cn, toFaDigits } from "@/lib/format";
 import { AdvisorChat } from "@/components/studio/AdvisorChat";
 
+export const ASK_NIK_EVENT = "chapinik:ask-nik";
+
+export function askNik(text: string) {
+  window.dispatchEvent(new CustomEvent(ASK_NIK_EVENT, { detail: text }));
+}
+
 export function FloatingSupport() {
   const [open, setOpen] = useState<"chat" | "wa" | null>(null);
+  const [ask, setAsk] = useState<{ text: string; nonce: number } | null>(null);
+
+  // هر جای سایت می‌تواند با رویداد ASK_NIK_EVENT سؤالی را مستقیم به نیک بفرستد
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      const text = String((e as CustomEvent<string>).detail ?? "").trim();
+      if (!text) return;
+      setOpen("chat");
+      setAsk({ text, nonce: Date.now() });
+    };
+    window.addEventListener(ASK_NIK_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_NIK_EVENT, onAsk);
+  }, []);
 
   return (
     <div className="fixed bottom-5 left-5 z-[55] flex flex-col items-start gap-3">
       {open === "chat" && (
         <div className="h-[min(560px,calc(100vh-120px))] w-[min(380px,calc(100vw-40px))] glass-strong overflow-hidden rounded-3xl animate-fade-up">
-          <AdvisorChat compact />
+          <AdvisorChat compact ask={ask} />
         </div>
       )}
       {open === "wa" && (

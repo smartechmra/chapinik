@@ -855,6 +855,11 @@ export function getProduct(slug: string): FlatProduct | undefined {
   return allProducts.find((p) => p.slug === slug);
 }
 
+/** کد ثابت محصول برای جستجو و استعلام تلفنی */
+export function productCode(slug: string): string {
+  return `CN-${allProducts.findIndex((p) => p.slug === slug) + 101}`;
+}
+
 /** محصولی که هر موکاپ استودیو به آن نگاشت می‌شود (برای ثبت سفارش طرح) */
 export const mockupProductMap: Record<MockupKind, string> = {
   tshirt: "cotton-tshirt",

@@ -129,7 +129,7 @@ export function ProductCatalog() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {results.map((p) => (
-              <Link key={p.slug} href={`/products/${p.categorySlug}#${p.slug}`} className="glass group flex flex-col rounded-3xl p-5 transition hover:-translate-y-0.5 hover:shadow-lift">
+              <Link key={p.slug} href={`/products/${p.categorySlug}/${p.slug}`} className="glass group flex flex-col rounded-3xl p-5 transition hover:-translate-y-0.5 hover:shadow-lift">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-sm text-ink-600">{p.categoryName}</span>
                   {p.popular && <span className="rounded-full bg-sun-400 px-2 py-0.5 text-[10px] font-bold text-ink-950">پرفروش</span>}

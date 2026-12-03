@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bot, FileSearch, Wand2 } from "lucide-react";
 import type { MockupKind } from "@/data/products";
+import { designDataUrl, getDesign } from "@/lib/readyDesigns";
 import { cn } from "@/lib/format";
 import { AiPromptGenerator } from "./AiPromptGenerator";
 import { MockupCanvas, type IncomingDesign, type MockupPreset } from "./MockupCanvas";
@@ -35,6 +36,15 @@ export function StudioWorkspace() {
     const rawColor = params.get("color");
     const validColor = rawColor && /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : undefined;
     const rawText = params.get("text")?.trim().slice(0, 40);
+
+    const rawDesign = params.get("design");
+    const ready = rawDesign ? getDesign(rawDesign) : undefined;
+    if (ready) {
+      const kind = validKind ?? "mug";
+      setSelectedKind(kind);
+      setIncoming({ image: designDataUrl(ready), title: `${ready.title} (${ready.code})`, product: kind, format: "svg", nonce: Date.now() });
+      window.setTimeout(() => document.getElementById("mockup")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    }
 
     if (validKind || validColor || rawText) {
       if (validKind) setSelectedKind(validKind);

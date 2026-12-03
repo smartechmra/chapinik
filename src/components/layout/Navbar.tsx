@@ -3,18 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, ClipboardList, Menu, MessageCircle, Phone, Search, X } from "lucide-react";
+import { ChevronDown, ClipboardList, Heart, Menu, MessageCircle, Phone, Search, X } from "lucide-react";
 import { categories } from "@/data/products";
 import { company, telLink, waLink } from "@/data/company";
 import { useQuoteStore } from "@/store/useQuoteStore";
+import { useShopStore } from "@/store/useShopStore";
 import { cn, faNum } from "@/lib/format";
 import { Logo } from "@/components/ui/Logo";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { QuoteDrawer } from "@/components/ui/QuoteDrawer";
 
 const links = [
+  { href: "/designs", label: "طرح‌های آماده" },
   { href: "/ai-studio", label: "استودیو هوشمند" },
+  { href: "/prices", label: "تعرفه" },
   { href: "/orders", label: "پیگیری سفارش" },
+  { href: "/help", label: "راهنما" },
+];
+
+const moreLinks = [
+  { href: "/designs", label: "طرح‌های آماده" },
+  { href: "/prices", label: "تعرفه و لیست قیمت" },
+  { href: "/templates", label: "قالب‌های آماده طراحی" },
+  { href: "/design-service", label: "سفارش طراحی" },
+  { href: "/wholesale", label: "همکاری و سفارش عمده" },
+  { href: "/orders", label: "پیگیری سفارش" },
+  { href: "/favorites", label: "علاقه‌مندی‌ها" },
+  { href: "/help", label: "راهنمای سفارش، ارسال و پرداخت" },
   { href: "/blog", label: "دانشنامه چاپ" },
   { href: "/about", label: "درباره ما" },
   { href: "/contact", label: "تماس با ما" },
@@ -29,6 +44,7 @@ export function Navbar() {
   const [openCat, setOpenCat] = useState<string | null>(null);
   const count = useQuoteStore((s) => s.items.length);
   const setDrawer = useQuoteStore((s) => s.setDrawer);
+  const favCount = useShopStore((s) => s.favorites.length + s.favoriteDesigns.length);
   const closeTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -111,6 +127,18 @@ export function Navbar() {
             >
               <Search className="h-5 w-5" />
             </button>
+            <Link
+              href="/favorites"
+              className="relative hidden h-10 w-10 place-items-center rounded-full text-ink-200 transition-colors hover:bg-white/10 hover:text-white sm:grid"
+              aria-label={`علاقه‌مندی‌ها (${favCount})`}
+            >
+              <Heart className="h-5 w-5" />
+              {favCount > 0 && (
+                <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-ink-950">
+                  {faNum(favCount)}
+                </span>
+              )}
+            </Link>
             <button
               onClick={() => setDrawer(true)}
               className="relative grid h-10 w-10 place-items-center rounded-full text-ink-200 transition-colors hover:bg-white/10 hover:text-white"
@@ -146,7 +174,7 @@ export function Navbar() {
                       <ul className="space-y-1.5">
                         {c.products.slice(0, 6).map((p) => (
                           <li key={p.slug}>
-                            <Link href={`/products/${c.slug}#${p.slug}`} className="block text-sm leading-6 text-ink-700 hover:text-brand-600">
+                            <Link href={`/products/${c.slug}/${p.slug}`} className="block text-sm leading-6 text-ink-700 hover:text-brand-600">
                               {p.name.replace(/^چاپ (روی )?/, "")}
                             </Link>
                           </li>
@@ -162,11 +190,18 @@ export function Navbar() {
                     </div>
                   ))}
                 </div>
-                <Link href="/ai-studio" className="navy-stage group m-2 flex flex-col justify-end rounded-2xl p-7">
+                <div className="m-2 flex flex-col gap-2">
+                <ul className="glass rounded-2xl p-4 text-sm">
+                  {[["/designs", "طرح‌های آماده با کد"], ["/prices", "تعرفه کامل قیمت"], ["/templates", "قالب‌های آماده طراحی"], ["/wholesale", "همکاری و سفارش عمده"], ["/design-service", "سفارش طراحی"]].map(([h, l]) => (
+                    <li key={h}><Link href={h} className="block rounded-lg px-2 py-1.5 font-semibold hover:bg-white/70">{l}</Link></li>
+                  ))}
+                </ul>
+                <Link href="/ai-studio" className="navy-stage group flex flex-1 flex-col justify-end rounded-2xl p-7">
                   <p className="font-display text-2xl leading-snug">طرح ندارید؟ در استودیو بسازید</p>
                   <p className="mt-2 text-sm leading-7 text-ink-300">ایده را بنویسید، روی تیشرت و ماگ ببینید و همان را سفارش دهید.</p>
                   <span className="mt-5 text-sm font-bold text-brand-300 transition-transform group-hover:-translate-x-1">ورود به استودیو ←</span>
                 </Link>
+                </div>
               </div>
             </div>
           </div>
@@ -207,7 +242,7 @@ export function Navbar() {
                         </li>
                         {c.products.map((p) => (
                           <li key={p.slug}>
-                            <Link href={`/products/${c.slug}#${p.slug}`} className="block py-1 text-[13px] text-ink-600">
+                            <Link href={`/products/${c.slug}/${p.slug}`} className="block py-1 text-[13px] text-ink-600">
                               {p.name}
                             </Link>
                           </li>
@@ -219,7 +254,7 @@ export function Navbar() {
               </ul>
               <div className="h-6" />
               <ul className="space-y-1">
-                {links.slice(1).map((l) => (
+                {moreLinks.map((l) => (
                   <li key={l.href}>
                     <Link href={l.href} className="block rounded-xl px-2 py-2.5 text-sm font-semibold hover:bg-ink-50">
                       {l.label}

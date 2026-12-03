@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, CornerDownLeft, FileText, Search, Sparkles, X } from "lucide-react";
-import { allProducts, categories } from "@/data/products";
+import { allProducts, categories, productCode } from "@/data/products";
 import { articles } from "@/data/blog";
 import { cn, normalizeFa, toman } from "@/lib/format";
 import { CategoryIcon } from "./CategoryIcon";
@@ -23,6 +23,15 @@ const pages: Array<Omit<ResultItem, "haystack">> = [
   { id: "p-products", title: "همه محصولات", subtitle: "کاتالوگ کامل با فیلتر", href: "/products", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-blog", title: "دانشنامه چاپ", subtitle: "مقالات آموزشی", href: "/blog", group: "صفحات", icon: <BookOpen className="h-4 w-4" /> },
   { id: "p-contact", title: "تماس با ما", subtitle: "آدرس، تلفن و واتساپ", href: "/contact", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-designs", title: "طرح‌های آماده", subtitle: "نقش ایرانی، نوروز، یلدا، ماه تولد، شعر", href: "/designs", group: "صفحات", icon: <Sparkles className="h-4 w-4" /> },
+  { id: "p-prices", title: "تعرفه و لیست قیمت", subtitle: "فی همه محصولات در هر تیراژ", href: "/prices", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-templates", title: "قالب‌های آماده طراحی", subtitle: "دانلود SVG با حاشیه برش", href: "/templates", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-help", title: "راهنمای سفارش", subtitle: "ارسال، پرداخت، جدول سایز، ضمانت", href: "/help", group: "صفحات", icon: <BookOpen className="h-4 w-4" /> },
+  { id: "p-wholesale", title: "همکاری و سفارش عمده", subtitle: "تعرفه همکار و سازمانی", href: "/wholesale", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-design-service", title: "سفارش طراحی", subtitle: "طرح اختصاصی توسط طراحان کارگاه", href: "/design-service", group: "صفحات", icon: <Sparkles className="h-4 w-4" /> },
+  { id: "p-orders", title: "پیگیری سفارش", subtitle: "وضعیت سفارش با کد پیگیری", href: "/orders", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-favorites", title: "علاقه‌مندی‌ها", subtitle: "محصولات و طرح‌های پسندیده", href: "/favorites", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-terms", title: "قوانین و مقررات", subtitle: "ضمانت، مرجوعی، حریم خصوصی", href: "/terms", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-about", title: "درباره چاپی نیک", subtitle: "تجهیزات و مشتریان", href: "/about", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
 ];
 
@@ -41,10 +50,10 @@ const index: ResultItem[] = [
     id: `p-${p.slug}`,
     title: p.name,
     subtitle: `${p.categoryName} • از ${toman(p.basePrice)}`,
-    href: `/products/${p.categorySlug}#${p.slug}`,
+    href: `/products/${p.categorySlug}/${p.slug}`,
     group: "محصولات" as const,
     icon: <ArrowLeft className="h-4 w-4" />,
-    haystack: normalizeFa(`${p.name} ${p.tags.join(" ")} ${p.materials.map((m) => m.name).join(" ")} ${p.categoryName}`),
+    haystack: normalizeFa(`${p.name} ${productCode(p.slug)} ${p.tags.join(" ")} ${p.materials.map((m) => m.name).join(" ")} ${p.categoryName}`),
   })),
   ...articles.map((a) => ({
     id: `a-${a.slug}`,

@@ -64,7 +64,7 @@ export default async function CategoryPage({ params }: Props) {
         {c.products.map((p) => (
           <article key={p.slug} id={p.slug} className="card scroll-mt-28 flex flex-col p-6 target:ring-2 target:ring-brand-400">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg font-bold leading-8">{p.name}</h2>
+              <h2 className="text-lg font-bold leading-8"><Link href={`/products/${c.slug}/${p.slug}`} className="hover:text-brand-700">{p.name}</Link></h2>
               {p.popular && <span className="shrink-0 rounded-full bg-sun-400 px-2.5 py-1 text-[10px] font-bold text-ink-950">پرفروش</span>}
             </div>
             <p className="mt-2 text-sm leading-7 text-ink-600">{p.description}</p>
@@ -81,11 +81,12 @@ export default async function CategoryPage({ params }: Props) {
             </dl>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
               <p className="text-xs text-ink-500">شروع قیمت <strong className="text-base font-bold text-ink-950">{toman(p.basePrice)}</strong> / {p.unit}</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {p.mockup && (
                   <Link href={`/ai-studio?tool=design&product=${p.mockup}`} className="btn-ghost !px-3 !py-2.5 text-xs"><Sparkles className="h-4 w-4 text-brand-600" /> طراحی</Link>
                 )}
                 <SelectProductButton slug={p.slug} />
+                <Link href={`/products/${c.slug}/${p.slug}`} className="btn-dark !px-4 !py-2.5 text-xs">جزئیات و سفارش <ArrowLeft className="h-4 w-4" /></Link>
               </div>
             </div>
           </article>

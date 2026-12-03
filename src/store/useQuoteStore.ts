@@ -49,7 +49,7 @@ interface QuoteState {
 }
 
 /** ذخیره‌ساز امن: در حالت خصوصی یا پر بودن حافظه خطا نمی‌دهد */
-const safeStorage: StateStorage = {
+export const safeStorage: StateStorage = {
   getItem: (name) => {
     try {
       return window.localStorage.getItem(name);
