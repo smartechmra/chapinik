@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { portfolio } from "@/data/company";
 import { cn } from "@/lib/format";
-import { ProductArt } from "@/components/ui/ProductArt";
+import { MockupImage } from "@/components/mockup3d/Mockup";
+import { workDesign, workFrame } from "@/lib/workDesigns";
+
 
 /** دفتر کارها: ردیف‌های ساده با پیش‌نمایش کنار ستون */
 export function WorkLedger() {
@@ -38,7 +40,15 @@ export function WorkLedger() {
         </div>
         <div className="reveal hidden lg:col-span-4 lg:col-start-8 lg:block">
           <div className="glass sticky top-28 grid aspect-[4/3] place-items-center rounded-[28px] bg-gradient-to-br from-white/70 to-brand-100/60">
-            <ProductArt key={shown} art={portfolio[shown].art} colors={portfolio[shown].colors} className="h-3/4 w-3/4 animate-fade-up" />
+            <MockupImage
+              key={shown}
+              src={workDesign(portfolio[shown])}
+              label={portfolio[shown].title}
+              frame={workFrame[portfolio[shown].art]}
+              color={["tshirt", "cap", "lanyard"].includes(portfolio[shown].art) ? portfolio[shown].colors[0] : undefined}
+              id={`work-${shown}`}
+              className="h-[92%] w-[92%]"
+            />
           </div>
           <p className="mt-3 text-[14px] text-ink-700">{portfolio[shown].title} · طرح نمونه</p>
         </div>

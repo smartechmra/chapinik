@@ -157,7 +157,7 @@ export function SmartQuoteCalculator({ initialCategory, initialProduct }: { init
           </div>
 
           <div>
-            <span className="label">جنس / متریال</span>
+            <span className="label">جنس</span>
             <div className="flex flex-wrap gap-2">
               {product.materials.map((m) => (
                 <button key={m.id} onClick={() => setMaterialId(m.id)} aria-pressed={materialId === m.id} className={cn("rounded-xl border px-3.5 py-2 text-xs font-semibold transition", materialId === m.id ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200 text-ink-700")}>
@@ -283,7 +283,7 @@ export function SmartQuoteCalculator({ initialCategory, initialProduct }: { init
 
       {/* جدول پلکانی */}
       <div className=" p-5 sm:px-7">
-        <p className="mb-3 text-xs font-bold text-ink-500">جدول تخفیف پلکانی تیراژ سازمانی</p>
+        <p className="mb-3 text-xs font-bold text-ink-500">جدول تخفیف پلکانی تیراژ</p>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {bulkTiers.map((t) => (
             <button key={t.min} onClick={() => setQty(Math.max(t.min, product.minQty))} className={cn("min-w-[92px] shrink-0 rounded-xl border px-3 py-2 text-center transition", quote.tier.min === t.min ? "border-brand-500 bg-brand-50" : "border-ink-100")}>
@@ -292,7 +292,7 @@ export function SmartQuoteCalculator({ initialCategory, initialProduct }: { init
             </button>
           ))}
         </div>
-        <p className="mt-3 text-[11px] text-ink-400">قیمت‌ها تخمینی و بر اساس فایل آماده چاپ است؛ قیمت نهایی پس از بررسی فایل توسط کارشناس اعلام می‌شود.</p>
+        <p className="mt-3 text-[11px] text-ink-400">قیمت‌ها تخمینی‌اند و بر اساس فایل آماده چاپ حساب شده‌اند؛ قیمت نهایی پس از بررسی فایل به‌وسیله کارشناس اعلام می‌شود.</p>
       </div>
     </div>
   );

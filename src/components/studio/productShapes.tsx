@@ -83,7 +83,7 @@ export const shapes: Record<MockupKind, ShapeDef> = {
     defaultColor: "#1e2a4a",
   },
   cap: {
-    label: "کلاه لبه‌دار",
+    label: "کلاه نقاب‌دار",
     area: { x: 140, y: 120, w: 120, h: 115 },
     clip: "M142 240 Q134 140 200 112 Q266 140 258 240 Z",
     areaCm: 11,

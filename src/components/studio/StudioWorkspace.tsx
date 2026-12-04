@@ -15,9 +15,9 @@ import { shapes } from "./productShapes";
 type Tool = "design" | "inspector" | "advisor";
 
 const tools: Array<{ id: Tool; title: string; sub: string; icon: typeof Wand2 }> = [
-  { id: "design", title: "طراح هوشمند و موکاپ زنده", sub: "Text-to-Design + بوم تعاملی", icon: Wand2 },
-  { id: "inspector", title: "بازرس کیفیت فایل چاپ", sub: "DPI، Bleed و بررسی بصری", icon: FileSearch },
-  { id: "advisor", title: "مشاور چاپ و قیمت لحظه‌ای", sub: "چت‌بات + ماشین‌حساب پلکانی", icon: Bot },
+  { id: "design", title: "طراح هوشمند و موکاپ زنده", sub: "از ایده تا طرح، روی بوم تعاملی", icon: Wand2 },
+  { id: "inspector", title: "بازرس کیفیت فایل چاپ", sub: "وضوح (DPI)، حاشیه برش و بررسی بصری", icon: FileSearch },
+  { id: "advisor", title: "نیک و قیمت لحظه‌ای", sub: "گفت‌وگو با نیک و ماشین‌حساب پلکانی", icon: Bot },
 ];
 
 export function StudioWorkspace() {

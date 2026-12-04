@@ -6,6 +6,7 @@ import { WorkLedger } from "@/components/home/WorkLedger";
 import { FaqBeside } from "@/components/home/FaqBeside";
 import { ContactBand } from "@/components/home/ContactBand";
 import { ReadyDesignsStrip } from "@/components/home/ReadyDesignsStrip";
+import { QuickOrderBand } from "@/components/home/QuickOrderBand";
 import { company, faqs } from "@/data/company";
 
 export default function HomePage() {
@@ -31,6 +32,7 @@ export default function HomePage() {
       <NikAssistant />
       <PriceList />
       <ReadyDesignsStrip />
+      <QuickOrderBand />
       <OrderTicket />
       <WorkLedger />
       <FaqBeside />

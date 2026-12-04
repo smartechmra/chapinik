@@ -11,7 +11,7 @@ export function PriceList() {
             قیمت‌ها
           </h2>
           <p className="mt-6 max-w-[52ch] leading-[1.9] text-ink-950">
-            قیمت شروع هر محصول، برای یک عدد و پیش از تخفیف تیراژ. از ۱۰ عدد ۸٪ و از ۳,۰۰۰ عدد تا ۴۴٪ کمتر می‌پردازید.
+            قیمت شروع هر محصول، برای یک عدد و پیش از تخفیف تیراژ. از ۱۰ عدد ۸٪ و از ۳۰۰۰ عدد تا ۴۴٪ کمتر می‌پردازید.
           </p>
           <PriceBars />
         </div>
@@ -21,7 +21,7 @@ export function PriceList() {
             <Image src="/images/screen-frame.jpg" alt="قاب چوبی شابلون سیلک با طرح سفید روی توری مشکی" fill sizes="(min-width:1024px) 33vw, 100vw" className="object-cover" />
             </div>
           </div>
-          <figcaption className="mt-3 text-[14px] text-ink-700">قاب شابلون سیلک. هزینه ساخت شابلون فقط یک بار حساب می‌شود و برای سفارش دوباره نگه داشته می‌شود.</figcaption>
+          <figcaption className="mt-3 text-[14px] text-ink-700">قاب شابلون سیلک. هزینه ساخت شابلون فقط یک بار حساب می‌شود و شابلون را می‌توان برای سفارش دوباره نگه داشت.</figcaption>
         </figure>
       </div>
     </section>

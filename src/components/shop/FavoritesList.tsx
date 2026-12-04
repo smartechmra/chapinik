@@ -6,7 +6,7 @@ import { getProduct } from "@/data/products";
 import { getDesign } from "@/lib/readyDesigns";
 import { toman } from "@/lib/format";
 import { useShopStore } from "@/store/useShopStore";
-import { DesignFrame } from "./DesignFrame";
+import { MockupImage } from "@/components/mockup3d/Mockup";
 import { FavoriteButton, RecentlyViewed } from "./ShopBits";
 
 export function FavoritesList() {
@@ -56,7 +56,7 @@ export function FavoritesList() {
             {designs.map((d) => (
               <li key={d.code}>
                 <Link href={`/products/mugs/ceramic-mug?design=${d.code}#order`} className="glass block rounded-3xl p-3">
-                  <DesignFrame design={d} frame="mug" id={`f-${d.code}`} className="aspect-square w-full" />
+                  <MockupImage design={d} frame="mug" id={`f-${d.code}`} className="aspect-square w-full" />
                   <span className="block text-center font-bold">{d.title}</span>
                   <span className="block text-center text-sm text-ink-600" dir="ltr">{d.code}</span>
                 </Link>

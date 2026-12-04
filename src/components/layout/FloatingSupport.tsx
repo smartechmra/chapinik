@@ -71,7 +71,7 @@ export function FloatingSupport() {
           {open === "chat" ? (
             <X className="h-6 w-6 text-white" />
           ) : (
-            <Image src="/images/nik-avatar.webp" alt="" width={64} height={64} className="h-16 w-16 object-cover" />
+            <Image src="/images/nik-face.webp" alt="" width={64} height={64} className="h-16 w-16 object-contain" />
           )}
         </button>
         {open === null && (

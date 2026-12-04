@@ -7,7 +7,7 @@ import { getProduct } from "@/data/products";
 import { designThemes, designTargets, readyDesigns, type DesignTheme } from "@/lib/readyDesigns";
 import { cn, faNum, normalizeFa, toman } from "@/lib/format";
 import { useShopStore } from "@/store/useShopStore";
-import { DesignFrame } from "./DesignFrame";
+import { MockupImage } from "@/components/mockup3d/Mockup";
 
 const studioKind: Record<string, string> = { "ceramic-mug": "mug", "magic-mug": "magic-mug", "cotton-tshirt": "tshirt" };
 
@@ -78,7 +78,7 @@ export function DesignGallery() {
             return (
               <li key={d.code} className="glass flex flex-col rounded-3xl p-3">
                 <div className="relative rounded-2xl bg-white/50">
-                  <DesignFrame design={d} frame={t.frame} id={`g-${d.code}`} className="aspect-square w-full" />
+                  <MockupImage design={d} frame={t.frame} slug={t.slug} id={`g-${d.code}`} className="aspect-square w-full" />
                   <button onClick={() => toggleFav(d.code)} aria-pressed={fav} aria-label={fav ? "حذف از پسندیده‌ها" : "پسندیدن طرح"} className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-white/80">
                     <Heart className={cn("h-4 w-4", fav ? "fill-rose-600 text-rose-600" : "text-ink-600")} />
                   </button>

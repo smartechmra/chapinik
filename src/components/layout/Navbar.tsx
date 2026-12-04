@@ -22,6 +22,7 @@ const links = [
 ];
 
 const moreLinks = [
+  { href: "/quick-order", label: "سفارش با یک عکس" },
   { href: "/designs", label: "طرح‌های آماده" },
   { href: "/prices", label: "تعرفه و لیست قیمت" },
   { href: "/templates", label: "قالب‌های آماده طراحی" },
@@ -192,7 +193,7 @@ export function Navbar() {
                 </div>
                 <div className="m-2 flex flex-col gap-2">
                 <ul className="glass rounded-2xl p-4 text-sm">
-                  {[["/designs", "طرح‌های آماده با کد"], ["/prices", "تعرفه کامل قیمت"], ["/templates", "قالب‌های آماده طراحی"], ["/wholesale", "همکاری و سفارش عمده"], ["/design-service", "سفارش طراحی"]].map(([h, l]) => (
+                  {[["/quick-order", "سفارش با یک عکس"], ["/designs", "طرح‌های آماده با کد"], ["/prices", "تعرفه کامل قیمت"], ["/templates", "قالب‌های آماده طراحی"], ["/wholesale", "همکاری و سفارش عمده"], ["/design-service", "سفارش طراحی"]].map(([h, l]) => (
                     <li key={h}><Link href={h} className="block rounded-lg px-2 py-1.5 font-semibold hover:bg-white/70">{l}</Link></li>
                   ))}
                 </ul>

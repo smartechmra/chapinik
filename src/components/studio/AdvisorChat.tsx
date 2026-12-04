@@ -20,7 +20,7 @@ interface Msg {
 const welcome: Msg = {
   role: "assistant",
   content:
-    "سلام! من **نیک** هستم، دستیار هوشمند چاپ.\nهر سؤالی درباره چاپ، پارچه، رنگ، فایل، قیمت یا خود چاپی نیک دارید بپرسید.",
+    "سلام! من **نیک** هستم، دستیار هوشمند چاپ.\nهر سؤالی درباره چاپ، پارچه، رنگ، فایل، قیمت یا خود چاپی نیک دارید، بپرسید.",
 };
 
 const starter = ["فرق فلامنت و پلی‌استر چیه؟", "قیمت ۵۰۰ تیشرت مشکی؟", "سفارش ۵۰ ماگ جادویی", "نگهداری ماگ چاپی"];
@@ -149,7 +149,7 @@ export function AdvisorChat({ compact = false, ask }: { compact?: boolean; ask?:
       <div className="flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2.5">
           <span className="relative h-10 w-10 shrink-0">
-            <Image src="/images/nik-avatar.webp" alt="نیک" width={40} height={40} className="h-10 w-10 rounded-full ring-2 ring-brand-400" />
+            <Image src="/images/nik-face.webp" alt="نیک" width={40} height={40} className="h-10 w-10 rounded-full bg-brand-100 ring-2 ring-brand-400" />
             <span className="absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
           </span>
           <div>
@@ -177,7 +177,7 @@ export function AdvisorChat({ compact = false, ask }: { compact?: boolean; ask?:
         {messages.map((m, i) => (
           <div key={i} className={cn("flex gap-2", m.role === "user" ? "flex-row-reverse" : "")}>
             <span className={cn("mt-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden", m.role === "user" ? "rounded-lg bg-brand-100 text-brand-700" : "rounded-full ring-1 ring-brand-300")}>
-              {m.role === "user" ? <User className="h-4 w-4" /> : <Image src="/images/nik-avatar.webp" alt="" width={28} height={28} className="h-7 w-7 rounded-full" />}
+              {m.role === "user" ? <User className="h-4 w-4" /> : <Image src="/images/nik-face.webp" alt="" width={28} height={28} className="h-7 w-7 rounded-full bg-brand-100" />}
             </span>
             <div className={cn("max-w-[88%] space-y-2")}>
               <div

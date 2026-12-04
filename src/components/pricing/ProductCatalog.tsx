@@ -6,6 +6,8 @@ import { ArrowLeft, Clock, Search, SlidersHorizontal, X } from "lucide-react";
 import { allProducts, categories, printMethods, type PrintMethodId } from "@/data/products";
 import { cn, faNum, normalizeFa, toman } from "@/lib/format";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { MockupImage } from "@/components/mockup3d/Mockup";
+import { frameFor, sampleDesignFor } from "@/components/shop/DesignFrame";
 
 type Sort = "popular" | "price-asc" | "price-desc" | "fast";
 
@@ -123,13 +125,16 @@ export function ProductCatalog() {
         {results.length === 0 ? (
           <div className="card grid place-items-center gap-3 p-12 text-center">
             <p className="text-sm font-bold">محصولی با این مشخصات پیدا نشد</p>
-            <p className="text-xs text-ink-500">فیلترها را تغییر دهید یا از مشاور هوشمند بپرسید.</p>
+            <p className="text-xs text-ink-500">فیلترها را تغییر دهید یا از نیک، دستیار هوشمند، بپرسید.</p>
             <button onClick={reset} className="btn-ghost">نمایش همه محصولات</button>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {results.map((p) => (
               <Link key={p.slug} href={`/products/${p.categorySlug}/${p.slug}`} className="glass group flex flex-col rounded-3xl p-5 transition hover:-translate-y-0.5 hover:shadow-lift">
+                <div className="-mx-2 -mt-2 mb-4 rounded-2xl bg-[radial-gradient(circle_at_50%_40%,#ffffff,#e4ebf4)]">
+                  <MockupImage design={sampleDesignFor(p.slug)} frame={frameFor(p.slug, p.categorySlug)} slug={p.slug} id={`cat-${p.slug}`} className="aspect-[4/3] w-full" />
+                </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-sm text-ink-600">{p.categoryName}</span>
                   {p.popular && <span className="rounded-full bg-sun-400 px-2 py-0.5 text-[10px] font-bold text-ink-950">پرفروش</span>}

@@ -131,7 +131,7 @@ export default async function ArticlePage({ params }: Props) {
           <Link href="/ai-studio" className="navy-stage block rounded-3xl p-5">
             <Sparkles className="h-6 w-6 text-sun-400" />
             <p className="mt-3 font-bold">سؤال تخصصی دارید؟</p>
-            <p className="mt-1 text-xs leading-6 text-ink-300">مشاور هوشمند چاپی نیک و بازرس فایل چاپ در استودیو آماده‌اند.</p>
+            <p className="mt-1 text-xs leading-6 text-ink-300">نیک، دستیار هوشمند چاپ، و بازرس فایل استودیو آماده پاسخ‌اند.</p>
           </Link>
         </aside>
       </div>

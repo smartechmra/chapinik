@@ -7,6 +7,8 @@ import { articles } from "@/data/blog";
 import { faNum, toman } from "@/lib/format";
 import { SmartQuoteCalculator } from "@/components/pricing/SmartQuoteCalculator";
 import { SelectProductButton } from "@/components/pricing/SelectProductButton";
+import { MockupImage } from "@/components/mockup3d/Mockup";
+import { frameFor, sampleDesignFor } from "@/components/shop/DesignFrame";
 
 type Props = { params: Promise<{ category: string }> };
 
@@ -49,7 +51,7 @@ export default async function CategoryPage({ params }: Props) {
             <div className="mt-5 flex flex-wrap gap-2">
               <span className="chip"><Package className="h-3.5 w-3.5" /> {faNum(c.products.length)} محصول</span>
               <span className="chip">از {toman(Math.min(...c.products.map((p) => p.basePrice)))}</span>
-              <span className="chip"><Clock className="h-3.5 w-3.5" /> تحویل از {faNum(Math.min(...c.products.map((p) => p.leadDays)))} روز کاری</span>
+              <span className="chip"><Clock className="h-3.5 w-3.5" /> تولید از {faNum(Math.min(...c.products.map((p) => p.leadDays)))} روز کاری</span>
             </div>
           </div>
         </div>
@@ -63,6 +65,9 @@ export default async function CategoryPage({ params }: Props) {
       <section className="mt-10 grid gap-4 md:grid-cols-2" aria-label="محصولات این دسته">
         {c.products.map((p) => (
           <article key={p.slug} id={p.slug} className="card scroll-mt-28 flex flex-col p-6 target:ring-2 target:ring-brand-400">
+            <Link href={`/products/${c.slug}/${p.slug}`} className="-mx-2 -mt-2 mb-4 block rounded-2xl bg-[radial-gradient(circle_at_50%_40%,#ffffff,#e4ebf4)]" aria-label={p.name}>
+              <MockupImage design={sampleDesignFor(p.slug)} frame={frameFor(p.slug, c.slug)} slug={p.slug} id={`cp-${p.slug}`} className="aspect-[16/10] w-full" />
+            </Link>
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg font-bold leading-8"><Link href={`/products/${c.slug}/${p.slug}`} className="hover:text-brand-700">{p.name}</Link></h2>
               {p.popular && <span className="shrink-0 rounded-full bg-sun-400 px-2.5 py-1 text-[10px] font-bold text-ink-950">پرفروش</span>}

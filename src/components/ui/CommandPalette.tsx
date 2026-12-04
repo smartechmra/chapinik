@@ -23,12 +23,13 @@ const pages: Array<Omit<ResultItem, "haystack">> = [
   { id: "p-products", title: "همه محصولات", subtitle: "کاتالوگ کامل با فیلتر", href: "/products", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-blog", title: "دانشنامه چاپ", subtitle: "مقالات آموزشی", href: "/blog", group: "صفحات", icon: <BookOpen className="h-4 w-4" /> },
   { id: "p-contact", title: "تماس با ما", subtitle: "آدرس، تلفن و واتساپ", href: "/contact", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
+  { id: "p-quick", title: "سفارش با یک عکس", subtitle: "فایل ندارید؟ عکس یا توضیح بفرستید", href: "/quick-order", group: "صفحات", icon: <Sparkles className="h-4 w-4" /> },
   { id: "p-designs", title: "طرح‌های آماده", subtitle: "نقش ایرانی، نوروز، یلدا، ماه تولد، شعر", href: "/designs", group: "صفحات", icon: <Sparkles className="h-4 w-4" /> },
   { id: "p-prices", title: "تعرفه و لیست قیمت", subtitle: "فی همه محصولات در هر تیراژ", href: "/prices", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-templates", title: "قالب‌های آماده طراحی", subtitle: "دانلود SVG با حاشیه برش", href: "/templates", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-help", title: "راهنمای سفارش", subtitle: "ارسال، پرداخت، جدول سایز، ضمانت", href: "/help", group: "صفحات", icon: <BookOpen className="h-4 w-4" /> },
   { id: "p-wholesale", title: "همکاری و سفارش عمده", subtitle: "تعرفه همکار و سازمانی", href: "/wholesale", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
-  { id: "p-design-service", title: "سفارش طراحی", subtitle: "طرح اختصاصی توسط طراحان کارگاه", href: "/design-service", group: "صفحات", icon: <Sparkles className="h-4 w-4" /> },
+  { id: "p-design-service", title: "سفارش طراحی", subtitle: "طرح اختصاصی به دست طراحان کارگاه", href: "/design-service", group: "صفحات", icon: <Sparkles className="h-4 w-4" /> },
   { id: "p-orders", title: "پیگیری سفارش", subtitle: "وضعیت سفارش با کد پیگیری", href: "/orders", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-favorites", title: "علاقه‌مندی‌ها", subtitle: "محصولات و طرح‌های پسندیده", href: "/favorites", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
   { id: "p-terms", title: "قوانین و مقررات", subtitle: "ضمانت، مرجوعی، حریم خصوصی", href: "/terms", group: "صفحات", icon: <FileText className="h-4 w-4" /> },
@@ -146,7 +147,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         <div ref={listRef} className="max-h-[55vh] overflow-y-auto p-2">
           {results.length === 0 && (
             <div className="px-4 py-10 text-center text-sm text-ink-500">
-              نتیجه‌ای برای «{query}» پیدا نشد. از مشاور هوشمند بپرسید یا با واتساپ تماس بگیرید.
+              نتیجه‌ای برای «{query}» پیدا نشد. از نیک، دستیار هوشمند، بپرسید یا در واتساپ پیام بدهید.
             </div>
           )}
           {results.map((r, i) => {

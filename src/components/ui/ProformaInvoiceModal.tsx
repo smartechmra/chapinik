@@ -44,7 +44,7 @@ export function buildProformaPlainText(data: ProformaData): string {
   const total = data.items.reduce((s, i) => s + i.total, 0);
   const dateStr = persianDate(data.issuedAt ?? new Date());
   const lines = [
-    `پیش‌فاکتور رسمی تخمینی — ${company.name}`,
+    `پیش‌فاکتور تخمینی — ${company.name}`,
     data.trackingCode ? `شماره پیگیری: ${data.trackingCode}` : null,
     `تاریخ صدور: ${dateStr} (اعتبار: ۷ روز کاری)`,
     data.buyerCompany || data.buyerName
@@ -205,7 +205,7 @@ export function ProformaInvoiceModal({
               <LogoMark className="h-11 w-11 shrink-0" />
               <div>
                 <h2 className="font-display text-2xl text-ink-950">{company.name}</h2>
-                <p className="text-xs text-ink-500">کارگاه چاپ صنعتی و هدایای تبلیغاتی — مستقیم بدون واسطه</p>
+                <p className="text-xs text-ink-500">کارگاه چاپ صنعتی و هدایای تبلیغاتی — مستقیم و بدون واسطه</p>
               </div>
             </div>
             <div className="rounded-2xl bg-ink-50 px-4 py-2.5 text-xs leading-6">
@@ -315,8 +315,8 @@ export function ProformaInvoiceModal({
           <div className="mt-6 grid gap-4 border-t border-ink-100 pt-5 text-[11px] leading-6 text-ink-600 sm:grid-cols-[1.5fr_1fr]">
             <ul className="list-disc space-y-1 pr-4">
               <li>زمان آماده‌سازی تخمینی حدود {faNum(maxLeadDays)} روز کاری پس از تأیید نمونه نهایی و واریز پیش‌پرداخت است.</li>
-              <li>مبالغ فوق بر اساس فایل آماده چاپ محاسبه شده و پس از بررسی نهایی فایل توسط کارشناس فروش قطعی می‌شود.</li>
-              <li>تمامی سفارش‌ها شامل ضمانت کیفیت چاپ و مطابقت با نمونه تأییدشده چاپی نیک هستند.</li>
+              <li>مبالغ بالا بر اساس فایل آماده چاپ محاسبه شده‌اند و پس از بررسی نهایی فایل به‌وسیله کارشناس فروش قطعی می‌شوند.</li>
+              <li>همه سفارش‌ها مشمول ضمانت کیفیت چاپ و مطابقت با نمونه تأییدشده چاپی نیک هستند.</li>
             </ul>
             <div className="flex flex-col justify-between rounded-2xl border border-dashed border-ink-200 p-4 text-center">
               <p className="font-bold text-ink-800">مهر و تأیید واحد فروش چاپی نیک</p>

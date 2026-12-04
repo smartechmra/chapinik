@@ -131,11 +131,11 @@ export function analyzePrintFile({ metrics: m, targetId, garment, qty }: Inspect
   // ۳) حاشیه برش و ناحیه امن
   if (target.fullBleed) {
     if (m.edgeContentRatio > 0.35 && m.transparentRatio < 0.05) {
-      checks.push({ id: "bleed", label: `حاشیه برش (${fa(target.bleedMm)} م.م)`, value: "زمینه تا لبه", severity: "ok", detail: "زمینه طرح تا لبه ادامه دارد؛ فقط مطمئن شوید متن‌ها از لبه فاصله دارند." });
+      checks.push({ id: "bleed", label: `حاشیه برش (${fa(target.bleedMm)} میلی‌متر)`, value: "زمینه تا لبه", severity: "ok", detail: "زمینه طرح تا لبه ادامه دارد؛ فقط مطمئن شوید متن‌ها از لبه فاصله دارند." });
       fixes.push(`متن و لوگو را حداقل ${fa(target.bleedMm + 5)} میلی‌متر از لبه دور نگه دارید (ناحیه امن).`);
     } else if (m.edgeContentRatio > 0.08) {
       score -= 10;
-      checks.push({ id: "bleed", label: `حاشیه برش (${fa(target.bleedMm)} م.م)`, value: "محتوا نزدیک لبه", severity: "warn", detail: "بخشی از طرح به لبه چسبیده ولی زمینه کامل نیست؛ احتمال بریده شدن جزئیات در برش یا دوخت وجود دارد." });
+      checks.push({ id: "bleed", label: `حاشیه برش (${fa(target.bleedMm)} میلی‌متر)`, value: "محتوا نزدیک لبه", severity: "warn", detail: "بخشی از طرح به لبه چسبیده ولی زمینه کامل نیست؛ احتمال بریده شدن جزئیات در برش یا دوخت وجود دارد." });
       fixes.push(`${fa(target.bleedMm)} میلی‌متر Bleed به هر طرف اضافه کنید و عناصر مهم را به داخل ببرید.`);
     } else {
       checks.push({ id: "bleed", label: "حاشیه برش", value: "ناحیه امن رعایت شده", severity: "ok", detail: "عناصر طرح فاصله مناسبی از لبه‌ها دارند." });
@@ -168,7 +168,7 @@ export function analyzePrintFile({ metrics: m, targetId, garment, qty }: Inspect
   // ۶) فرمت و حجم
   if (m.mime === "image/jpeg" && !m.photoLike) {
     score -= 4;
-    checks.push({ id: "format", label: "فرمت فایل", value: "JPG", severity: "warn", detail: "فشرده‌سازی JPG در طرح‌های گرافیکی و متن، لبه‌ها را دارای نویز می‌کند." });
+    checks.push({ id: "format", label: "فرمت فایل", value: "JPG", severity: "warn", detail: "فشرده‌سازی JPG در طرح‌های گرافیکی و متن، لبه‌ها را نویزدار می‌کند." });
     fixes.push("طرح‌های گرافیکی و لوگو را با فرمت PNG، PDF یا SVG ارسال کنید.");
   } else {
     checks.push({ id: "format", label: "فرمت فایل", value: m.isVector ? "SVG برداری" : m.mime.replace("image/", "").toUpperCase(), severity: "ok", detail: "فرمت فایل برای خط تولید مناسب است." });
@@ -185,7 +185,7 @@ export function analyzePrintFile({ metrics: m, targetId, garment, qty }: Inspect
   let method: InspectReport["method"];
   const alternatives: string[] = [];
   if (target.id === "cap") {
-    method = flat ? { id: "embroidery", name: "گلدوزی کامپیوتری", reason: "طرح تخت و کم‌رنگ روی کلاه با گلدوزی جلوه برجسته و ماندگاری بالایی دارد." } : { id: "dtf", name: "چاپ DTF", reason: "طرح تمام‌رنگی روی کلاه کتان با DTF جزئیات را حفظ می‌کند." };
+    method = flat ? { id: "embroidery", name: "گلدوزی کامپیوتری", reason: "طرح تخت با تعداد رنگ کم روی کلاه با گلدوزی جلوه برجسته و ماندگاری بالایی دارد." } : { id: "dtf", name: "چاپ DTF", reason: "طرح تمام‌رنگی روی کلاه کتان با DTF جزئیات را حفظ می‌کند." };
     alternatives.push(flat ? "DTF برای جزئیات ریز" : "سابلیمیشن روی کلاه فومی پشت‌توری (جلو سفید)");
   } else if (target.substrate === "ceramic") {
     method = { id: "sublimation", name: "چاپ سابلیمیشن", reason: "تنها روش استاندارد و ماندگار روی ماگ سرامیکی با پوشش پلیمری؛ مقاوم در ماشین ظرفشویی." };

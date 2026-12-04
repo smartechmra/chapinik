@@ -209,7 +209,9 @@ function render(d: ReadyDesign): string {
 }
 
 export function designSvg(d: ReadyDesign): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">${render(d)}</svg>`;
+  // اعداد اعشاری گرد می‌شوند تا خروجی سرور و مرورگر یکسان باشد (sin/cos در موتورها کمی فرق دارد)
+  const body = render(d).replace(/-?\d+\.\d+/g, (m) => String(Math.round(Number(m) * 100) / 100));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">${body}</svg>`;
 }
 
 export function designDataUrl(d: ReadyDesign): string {

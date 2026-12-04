@@ -27,7 +27,7 @@ export function OrderTicket() {
         <div className="reveal lg:col-span-5">
           <h2 id="ticket-title" className="font-display text-[clamp(2.25rem,1.4rem+3vw,3.5rem)] text-ink-950">مسیر یک سفارش</h2>
           <p className="mt-5 max-w-[40ch] leading-[1.9] text-ink-950">
-            هر سفارش با یک برگه از میز پذیرش راه می‌افتد و تا بسته‌بندی همراهش می‌ماند. این برگه یک سفارش معمولی است؛ با تحویل فوری، روز دوم و سوم در یک روز انجام می‌شود.
+            هر سفارش با یک برگه از میز پذیرش راه می‌افتد و تا بسته‌بندی همراهش می‌ماند. این برگه یک سفارش معمولی است؛ با تحویل فوری، کارهای روز دوم و سوم در یک روز انجام می‌شود.
           </p>
           <video
             className="glass mt-10 aspect-video w-full rounded-3xl bg-ink-900 object-cover p-1.5 motion-reduce:hidden"

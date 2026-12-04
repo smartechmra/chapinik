@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { readyDesigns } from "@/lib/readyDesigns";
-import { DesignFrame } from "@/components/shop/DesignFrame";
+import { MockupImage } from "@/components/mockup3d/Mockup";
 
 const picks = ["N-1105", "N-1203", "N-1101", "N-1305", "N-1401", "N-1109"];
 
@@ -23,7 +23,7 @@ export function ReadyDesignsStrip() {
         {list.map((d) => (
           <li key={d.code} className="w-44 shrink-0 snap-start lg:w-auto">
             <Link href={`/products/mugs/ceramic-mug?design=${d.code}#order`} className="glass block rounded-3xl p-3 transition hover:-translate-y-1">
-              <DesignFrame design={d} frame="mug" id={`h-${d.code}`} className="aspect-square w-full" />
+              <MockupImage design={d} frame="mug" id={`h-${d.code}`} className="aspect-square w-full" />
               <span className="block text-center font-bold leading-7">{d.title}</span>
               <span className="block text-center text-sm text-ink-600" dir="ltr">{d.code}</span>
             </Link>

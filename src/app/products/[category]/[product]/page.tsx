@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, ChevronLeft, Clock, FileCheck2, Package, Palette, Ruler, ShieldCheck, Truck } from "lucide-react";
+import { ArrowLeft, Camera, Check, ChevronLeft, Clock, FileCheck2, Package, Palette, Ruler, ShieldCheck, Truck } from "lucide-react";
 import { allProducts, getCategory, getProduct, printMethods, productCode } from "@/data/products";
 import { getTemplate } from "@/data/templates";
 import { articles } from "@/data/blog";
@@ -10,7 +10,8 @@ import { faNum, toman } from "@/lib/format";
 import { readyDesigns } from "@/lib/readyDesigns";
 import { ProductConfigurator, TierTable } from "@/components/shop/ProductConfigurator";
 import { AskNikButton, FavoriteButton, RecentlyViewed, ShareButtons, TemplateDownload, TrackRecent } from "@/components/shop/ShopBits";
-import { DesignFrame, frameFor, sampleDesignFor } from "@/components/shop/DesignFrame";
+import { frameFor, sampleDesignFor } from "@/components/shop/DesignFrame";
+import { MockupImage } from "@/components/mockup3d/Mockup";
 import { ProductVisual } from "@/components/shop/ProductVisual";
 
 type Props = { params: Promise<{ category: string; product: string }> };
@@ -48,7 +49,7 @@ export default async function ProductPage({ params }: Props) {
 
   const faq = [
     { q: `حداقل سفارش ${p.name} چقدر است؟`, a: `از ${faNum(p.minQty)} ${p.unit}. با بیشتر شدن تیراژ، فی هر ${p.unit} طبق جدول پلکانی پایین می‌آید.` },
-    { q: "چند روزه آماده می‌شود؟", a: `زمان تولید پایه ${faNum(p.leadDays)} روز کاری است. با گزینه «فوری» تقریباً نصف می‌شود. زمان ارسال جداست.` },
+    { q: "در چند روز آماده می‌شود؟", a: `زمان تولید پایه ${faNum(p.leadDays)} روز کاری است. با گزینه «فوری» تقریباً نصف می‌شود. زمان ارسال جداست.` },
     { q: "با چه روشی چاپ می‌شود؟", a: p.methods.map((m) => `${printMethods[m].name}: ${printMethods[m].bestFor}`).join(" • ") },
     { q: "فایل طرح را چطور آماده کنم؟", a: template ? `ابعاد ناحیه چاپ ${faNum(template.w)}×${faNum(template.h)} میلی‌متر با ${faNum(template.bleed)} میلی‌متر حاشیه برش و وضوح ${faNum(template.dpi)} DPI. قالب آماده را از همین صفحه دانلود کنید.` : "PDF، AI، PSD یا PNG با وضوح حداقل ۱۵۰ DPI در اندازه واقعی. بازرس فایل استودیو آن را رایگان بررسی می‌کند." },
     { q: "طرح ندارم؛ چه کنم؟", a: "از گالری طرح‌های آماده یک کد طرح انتخاب کنید، در استودیو هوشمند طرح بسازید یا سفارش طراحی ثبت کنید." },
@@ -84,7 +85,7 @@ export default async function ProductPage({ params }: Props) {
         <div className="lg:sticky lg:top-24">
           <div className="navy-stage relative overflow-hidden rounded-4xl p-6 sm:p-10">
             <div className="absolute left-4 top-4 z-10"><FavoriteButton slug={p.slug} /></div>
-            <ProductVisual sample={sample} frame={frame} id={`pp-${p.slug}`} />
+            <ProductVisual sample={sample} frame={frame} slug={p.slug} id={`pp-${p.slug}`} />
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <ShareButtons title={p.name} path={`/products/${c.slug}/${p.slug}`} />
@@ -115,6 +116,7 @@ export default async function ProductPage({ params }: Props) {
             {designable && (
               <Link href={`/designs?product=${p.slug}`} className="btn-ghost"><Palette className="h-4 w-4" /> انتخاب طرح آماده</Link>
             )}
+            <Link href="/quick-order" className="btn-ghost"><Camera className="h-4 w-4" /> فایل ندارم؛ فقط یک عکس می‌دهم</Link>
           </div>
         </div>
       </div>
@@ -202,7 +204,7 @@ export default async function ProductPage({ params }: Props) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {readyDesigns.filter((d) => d.theme !== "minimal").slice(0, 4).map((d) => (
               <Link key={d.code} href={`/products/${c.slug}/${p.slug}?design=${d.code}#order`} className="glass group rounded-3xl p-3 transition hover:-translate-y-0.5">
-                <DesignFrame design={d} frame={frame} id={`rd-${d.code}`} className="aspect-square w-full" />
+                <MockupImage design={d} frame={frame} slug={p.slug} id={`rd-${d.code}`} className="aspect-square w-full" />
                 <span className="mt-1 block text-center text-sm font-bold">{d.title}</span>
                 <span className="block text-center text-[13px] text-ink-600" dir="ltr">{d.code}</span>
               </Link>

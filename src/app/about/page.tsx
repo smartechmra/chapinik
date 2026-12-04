@@ -4,7 +4,8 @@ import { Sparkles } from "lucide-react";
 import { company, equipment, portfolio, stats } from "@/data/company";
 import { faNum } from "@/lib/format";
 import { TrustAndStats } from "@/components/home/TrustAndStats";
-import { ProductArt } from "@/components/ui/ProductArt";
+import { MockupImage } from "@/components/mockup3d/Mockup";
+import { workDesign, workFrame } from "@/lib/workDesigns";
 
 export const metadata: Metadata = {
   title: "درباره چاپی نیک",
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 const steps = [
-  { t: "مشاوره و استعلام", d: "انتخاب محصول، پارچه و روش چاپ با مشاور هوشمند یا کارشناس فروش." },
+  { t: "مشاوره و استعلام", d: "انتخاب محصول، پارچه و روش چاپ با کمک نیک، دستیار هوشمند، یا کارشناس فروش." },
   { t: "بررسی و آماده‌سازی فایل", d: "بازرسی فنی فایل، اصلاح یا طراحی رایگان برای سفارش‌های سازمانی." },
   { t: "تأیید نمونه", d: "ارسال پیش‌نمایش یا نمونه فیزیکی برای تأیید پیش از تولید انبوه." },
   { t: "تولید صنعتی", d: "چاپ با خطوط سابلیمیشن، DTF، سیلک و گلدوزی و کنترل کیفیت قطعه‌به‌قطعه." },
@@ -28,10 +29,10 @@ export default function AboutPage() {
           <div>
             <h1 className="font-display mt-2 text-4xl leading-tight sm:text-5xl">کارگاه تولیدی چاپی نیک؛ چاپ مستقیم، بدون واسطه</h1>
             <p className="mt-5 text-sm leading-8 text-ink-600">
-              {company.description} ما در کارگاه خود در {company.addressShort} سفارش‌های تکی تا تیراژهای چند هزار عددی سازمان‌ها، برگزارکنندگان همایش، تیم‌های ورزشی و برندهای پوشاک را تولید می‌کنیم.
+              {company.description} ما در کارگاه خود در {company.addressShort} از سفارش تکی تا تیراژهای چندهزارتایی را برای سازمان‌ها، برگزارکنندگان همایش، تیم‌های ورزشی و برندهای پوشاک را تولید می‌کنیم.
             </p>
             <p className="mt-4 text-sm leading-8 text-ink-600">
-              چون تولید در کارگاه خودمان انجام می‌شود، قیمت بدون واسطه است، کیفیت از ابتدا تا انتها زیر نظر ماست و می‌توانیم سفارش فوری را در کوتاه‌ترین زمان تحویل دهیم. امروز با استودیو هوش مصنوعی، طراحی و استعلام قیمت را هم به چند دقیقه رسانده‌ایم.
+              چون تولید در کارگاه خودمان انجام می‌شود، قیمت بدون واسطه است، کیفیت از ابتدا تا انتها زیر نظر ماست و می‌توانیم سفارش فوری را در کوتاه‌ترین زمان تحویل دهیم. امروز با استودیو هوشمند، زمان طراحی و استعلام قیمت را هم به چند دقیقه رسانده‌ایم.
             </p>
             <div className="mt-8 grid grid-cols-2 gap-3">
               {stats.map((s) => (
@@ -45,7 +46,7 @@ export default function AboutPage() {
           <div className="grid grid-cols-3 gap-3">
             {portfolio.map((p, i) => (
               <div key={p.title} className={`grid aspect-square place-items-center rounded glass ${i % 2 ? "translate-y-6" : ""}`}>
-                <ProductArt art={p.art} colors={p.colors} className="h-3/4 w-3/4" />
+                <MockupImage src={workDesign(p)} label={p.title} frame={workFrame[p.art]} color={["tshirt", "cap", "lanyard"].includes(p.art) ? p.colors[0] : undefined} id={`about-${i}`} className="h-[90%] w-[90%]" />
               </div>
             ))}
           </div>
@@ -84,7 +85,7 @@ export default function AboutPage() {
         <div className="flex flex-col items-center gap-4 navy-stage rounded-4xl p-10 text-center">
           <Sparkles className="h-8 w-8 text-sun-400" />
           <h2 className="text-2xl font-bold text-white">آماده همکاری با برند شما هستیم</h2>
-          <p className="max-w-xl text-sm leading-7 text-ink-300">برای سفارش‌های سازمانی، طراحی و نمونه‌سازی رایگان است. همین حالا قیمت بگیرید یا با کارشناسان ما صحبت کنید.</p>
+          <p className="max-w-xl text-sm leading-7 text-ink-300">برای سفارش‌های سازمانی، طراحی و اصلاح فایل رایگان است. همین حالا قیمت بگیرید یا با کارشناسان ما صحبت کنید.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/products" className="btn-primary">استعلام قیمت</Link>
             <Link href="/contact" className="btn !border !border-white/15 !bg-white/5 text-white hover:!bg-white/10">تماس با ما</Link>

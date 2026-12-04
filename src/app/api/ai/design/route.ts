@@ -184,7 +184,7 @@ export async function POST(req: Request) {
       designs: generateDemoDesigns(prompt),
       aspectRatio: spec.aspectRatio,
       aspectLabel: spec.aspectLabel,
-      notice: "سرویس تصویر در دسترس نبود؛ طرح‌های برداری جایگزین تولید شد.",
+      notice: "سرویس تصویر در دسترس نبود؛ طرح‌های برداری جایگزین تولید شدند.",
     });
   }
 }

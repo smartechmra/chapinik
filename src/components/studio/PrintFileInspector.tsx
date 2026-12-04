@@ -369,7 +369,7 @@ export function PrintFileInspector() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Link href={`/products/${target.categorySlug}#calculator`} className="btn-dark !py-2.5 text-xs">محاسبه قیمت این سفارش</Link>
-              <Link href="/contact" className="btn-ghost !py-2.5 text-xs">درخواست اصلاح فایل توسط طراح</Link>
+              <Link href="/contact" className="btn-ghost !py-2.5 text-xs">درخواست اصلاح فایل از طراح</Link>
             </div>
           </div>
         )}

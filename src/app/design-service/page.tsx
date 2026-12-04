@@ -5,7 +5,7 @@ import { RequestForm } from "@/components/shop/RequestForm";
 
 export const metadata: Metadata = {
   title: "سفارش طراحی گرافیک برای چاپ",
-  description: "طراحی لوگو روی لباس، طرح ماگ، بند گردن، پرچم و هدیه سازمانی توسط طراحان کارگاه چاپی نیک؛ فایل آماده چاپ و موکاپ پیش از تولید.",
+  description: "طراحی لوگو روی لباس، طرح ماگ، بند گردن، پرچم و هدیه سازمانی به دست طراحان کارگاه چاپی نیک؛ فایل آماده چاپ و موکاپ پیش از تولید.",
   alternates: { canonical: "/design-service" },
 };
 
@@ -32,7 +32,7 @@ export default function DesignServicePage() {
         <div>
           <h1 className="font-display text-4xl leading-tight sm:text-5xl">طرح را به ما بسپارید</h1>
           <p className="mt-4 text-[17px] leading-9 text-ink-800">
-            طراحان کارگاه، طرح را برای همان روش چاپی می‌کشند که قرار است رویش برود؛ نه یک فایل زیبا که بعد معلوم شود
+            طراحان کارگاه، طرح را برای همان روشی می‌کشند که قرار است با آن چاپ شود؛ نه یک فایل زیبا که بعد معلوم شود
             گلدوزی‌اش ممکن نیست. برای سفارش‌های سازمانی، اصلاح فایل رایگان است.
           </p>
           <ol className="mt-8 grid gap-3 sm:grid-cols-2">

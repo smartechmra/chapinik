@@ -29,7 +29,7 @@ export function ContactBand() {
               </a>
             </li>
           </ul>
-          <p className="mt-5 text-[14px] text-ink-400">تهران، ۱۵ خرداد شرقی. پاسخ در ساعات کاری، معمولاً زیر یک ساعت.</p>
+          <p className="mt-5 text-[14px] text-ink-400">تهران، ۱۵ خرداد شرقی. پاسخ در ساعات کاری، معمولاً کمتر از یک ساعت.</p>
         </div>
       </div></div>
     </section>

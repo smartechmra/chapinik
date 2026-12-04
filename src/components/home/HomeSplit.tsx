@@ -7,7 +7,8 @@ import type { MockupKind } from "@/data/products";
 import { getProduct, mockupProductMap, printMethods } from "@/data/products";
 import { company } from "@/data/company";
 import { cn, faNum, toFaDigits, toman } from "@/lib/format";
-import { ShapeBase, ShapeOverlay, shapes } from "@/components/studio/productShapes";
+import { shapes } from "@/components/studio/productShapes";
+import { PressBed3D } from "./PressBed3D";
 import { LogoMark } from "@/components/ui/Logo";
 
 type Stage = { src: string; alt: string; caption: string; pos?: string };
@@ -34,44 +35,9 @@ const pressNotes: Record<string, string> = {
   tshirt: "چاپ DTF روی تیشرت پنبه‌ای؛ پرس ۱۵ ثانیه در ۱۶۰ درجه.",
   "magic-mug": "ماگ مشکی است؛ با آب جوش طرح ظاهر می‌شود.",
   flag: "سابلیمیشن روی پارچه پرچمی؛ رنگ تا پشت پارچه می‌رود.",
-  cap: "چاپ روی پنل جلوی کلاه لبه‌دار کتان.",
+  cap: "چاپ روی پنل جلوی کلاه نقاب‌دار کتان.",
 };
 
-function Boteh({ x, y, s, color }: { x: number; y: number; s: number; color: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <path d="M0 40 C-26 40 -30 6 -10 -14 C4 -28 18 -40 14 -58 C34 -40 38 -6 26 18 C18 32 10 40 0 40 Z" fill={color} />
-      <path d="M2 28 C-12 28 -14 8 -2 -4 C6 -12 12 -20 12 -30 C22 -18 22 2 16 14 C12 22 8 28 2 28 Z" fill="none" stroke="#eef3f9" strokeWidth="2.5" />
-      <circle cx="4" cy="14" r="4" fill="#eef3f9" />
-    </g>
-  );
-}
-
-function PressBed({ kind, color, text, printed, uid }: { kind: MockupKind; color: string; text: string; printed: number; uid: string }) {
-  const a = shapes[kind].area;
-  const cx = a.x + a.w / 2;
-  const cy = a.y + a.h / 2;
-  const unit = Math.min(a.w, a.h);
-  const ink = kind === "cap" || color === "#1b1d22" || color === "#1e2a4a" ? "#eef3f9" : "#0b1638";
-  const fs = Math.min(unit * 0.22, (a.w * 0.9) / Math.max(3, text.length * 0.55));
-  return (
-    <svg viewBox="0 0 400 400" className="h-full w-full" role="img" aria-label={`${shapes[kind].label} با چاپ «${text}»`}>
-      <defs>
-        <clipPath id={`${uid}-clip`}>
-          <path d={shapes[kind].clip} />
-        </clipPath>
-      </defs>
-      <ShapeBase kind={kind} color={kind === "magic-mug" ? color : color} heat={kind === "magic-mug" ? printed : 1} uid={uid} />
-      <g clipPath={`url(#${uid}-clip)`} opacity={printed}>
-        <Boteh x={cx} y={cy - unit * 0.08} s={unit / 190} color="#00aeef" />
-        <text x={cx} y={cy + unit * 0.36} textAnchor="middle" fontSize={fs} fill={kind === "magic-mug" ? "#0b1638" : ink} style={{ fontFamily: "var(--font-lalezar)" }}>
-          {text}
-        </text>
-      </g>
-      <ShapeOverlay kind={kind} uid={uid} />
-    </svg>
-  );
-}
 
 export function HomeSplit() {
   const [active, setActive] = useState(0);
@@ -83,6 +49,28 @@ export function HomeSplit() {
   const columnRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLHeadingElement>(null);
   const raf = useRef(0);
+  const [isLg, setIsLg] = useState<boolean | null>(null);
+  const [pressSeen, setPressSeen] = useState(false);
+
+  // فقط یک بوم سه‌بعدی ساخته شود (دسکتاپ یا موبایل) و فقط وقتی کاربر به بخش پرس نزدیک شد
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setIsLg(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    const el = document.getElementById("press");
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) {
+        setPressSeen(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "400px" });
+    if (el) io.observe(el);
+    return () => {
+      mq.removeEventListener("change", on);
+      io.disconnect();
+    };
+  }, []);
 
   // تعویض تصویر نیمه ثابت با رسیدن هر بخش
   useEffect(() => {
@@ -135,9 +123,7 @@ export function HomeSplit() {
   };
 
   const product = getProduct(mockupProductMap[kind]);
-  const bed = (
-    <PressBed kind={kind} color={colors[kind]} text={text.trim() || "چاپی نیک"} printed={printed} uid="press" />
-  );
+  const bed = <PressBed3D kind={kind} color={colors[kind]} text={text.trim() || "چاپی نیک"} printed={printed} />;
 
   return (
     <div className="navy-stage lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]">
@@ -158,7 +144,7 @@ export function HomeSplit() {
               />
             ))}
             <div className={cn("absolute inset-0 grid place-items-center bg-gradient-to-br from-ink-100 to-brand-100 p-10 transition-opacity duration-500", active === PRESS ? "opacity-100" : "pointer-events-none opacity-0")} aria-hidden={active !== PRESS}>
-              <div className="aspect-square w-full max-w-[560px]">{bed}</div>
+              <div className="aspect-square w-full max-w-[560px]">{isLg && pressSeen ? bed : null}</div>
             </div>
             <div className="absolute inset-x-0 bottom-0 h-1/3 bg-black/0" style={{ backgroundImage: "linear-gradient(to top, rgb(0 0 0 / .55), transparent)" }} /* taste-skill-ignore: neutral scrim under text on a photo */ />
             <p className={cn("glass-dark absolute bottom-5 right-5 max-w-[80%] rounded-full px-4 py-2 text-[14px] text-white transition-opacity", active === PRESS && "opacity-0")}>
@@ -253,7 +239,7 @@ export function HomeSplit() {
             نامتان را بنویسید، رنگ را انتخاب کنید و پرس را بزنید. {pressNotes[kind]}
           </p>
 
-          <div className="mt-8 aspect-square w-full rounded-3xl bg-gradient-to-br from-ink-100 to-brand-100 p-4 lg:hidden">{bed}</div>
+          <div className="mt-8 aspect-square w-full rounded-3xl bg-gradient-to-br from-ink-100 to-brand-100 p-4 lg:hidden">{isLg === false && pressSeen ? bed : null}</div>
 
           <label className="mt-8 block max-w-md">
             <span className="mb-2 block text-[14px] text-ink-300">متن روی محصول</span>
@@ -283,7 +269,7 @@ export function HomeSplit() {
 
           <div className="mt-10 grid max-w-md grid-cols-2 gap-2">
             <button onClick={press} disabled={pressing} className="h-[64px] rounded-2xl bg-brand-500 text-[17px] font-bold text-ink-950 shadow-glow transition-colors hover:bg-brand-400 disabled:opacity-70">
-              {pressing ? (kind === "magic-mug" ? "در حال ریختن آب جوش..." : "در حال پرس...") : kind === "magic-mug" ? "آب جوش بریز" : "پرس کن"}
+              {pressing ? (kind === "magic-mug" ? "در حال ریختن آب جوش..." : "در حال پرس...") : kind === "magic-mug" ? "آب جوش بریزید" : "پرس کنید"}
             </button>
             <Link
               href={`/ai-studio?tool=design&product=${encodeURIComponent(kind)}&color=${encodeURIComponent(colors[kind])}&text=${encodeURIComponent(text.trim() || "چاپی نیک")}`}

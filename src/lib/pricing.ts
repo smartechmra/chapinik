@@ -9,10 +9,10 @@ export interface Tier {
 /** جدول تخفیف پلکانی تیراژ */
 export const bulkTiers: Tier[] = [
   { min: 1, discount: 0, label: "تکی" },
-  { min: 10, discount: 0.08, label: "خرده" },
+  { min: 10, discount: 0.08, label: "چندتایی" },
   { min: 50, discount: 0.14, label: "تیم و دفتر" },
   { min: 100, discount: 0.2, label: "سازمانی" },
-  { min: 300, discount: 0.26, label: "سازمانی پلاس" },
+  { min: 300, discount: 0.26, label: "سازمانی بزرگ" },
   { min: 500, discount: 0.32, label: "عمده" },
   { min: 1000, discount: 0.38, label: "عمده ویژه" },
   { min: 3000, discount: 0.44, label: "صنعتی" },

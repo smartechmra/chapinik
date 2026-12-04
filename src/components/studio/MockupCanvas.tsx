@@ -27,7 +27,10 @@ import { getProduct, mockupProductMap, printMethods, type MockupKind, type Print
 import { calculateQuote } from "@/lib/pricing";
 import { cn, faNum, toEnDigits, toman, uid } from "@/lib/format";
 import { useQuoteStore } from "@/store/useQuoteStore";
-import { isDark, ShapeBase, ShapeOverlay, shapes } from "./productShapes";
+import { isDark, shapes } from "./productShapes";
+import dynamic from "next/dynamic";
+
+const Viewer3D = dynamic(() => import("@/components/mockup3d/Viewer3D"), { ssr: false });
 
 export interface IncomingDesign {
   image: string;
@@ -275,6 +278,9 @@ export function MockupCanvas({
   const [notice, setNotice] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [knockingOut, setKnockingOut] = useState(false);
+  const [view3d, setView3d] = useState(false);
+  const [design3d, setDesign3d] = useState<string | null>(null);
+  const [pip, setPip] = useState<string | null>(null);
 
   const shape = shapes[kind];
   const color = colors[kind];
@@ -428,7 +434,7 @@ export function MockupCanvas({
         commitLayers((ls) => [...ls, layer]);
         setSelected(layer.id);
         if (shouldKnockout) {
-          setNotice("پس‌زمینه سفید طرح به صورت خودکار برای پارچه تیره حذف شد.");
+          setNotice("پس‌زمینه سفید طرح به‌طور خودکار برای پارچه تیره حذف شد.");
         }
       };
       img.onerror = () => setUploadError("فایل تصویر قابل خواندن نیست.");
@@ -639,12 +645,90 @@ export function MockupCanvas({
     });
   }, []);
 
+  /** فقط لایه‌های طرح در ناحیه چاپ (بدون بدنه محصول) برای نمای سه‌بعدی */
+  const exportDesign = useCallback(async (): Promise<string | null> => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.querySelectorAll("[data-ui],[data-product]").forEach((n) => n.remove());
+    clone.querySelectorAll("[opacity]").forEach((n) => n.removeAttribute("opacity"));
+    const a = shape.area;
+    const scale = 6;
+    clone.setAttribute("viewBox", `${a.x} ${a.y} ${a.w} ${a.h}`);
+    clone.setAttribute("width", String(a.w * scale));
+    clone.setAttribute("height", String(a.h * scale));
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const xml = new XMLSerializer().serializeToString(clone);
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = a.w * scale;
+        c.height = a.h * scale;
+        const ctx = c.getContext("2d");
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        try {
+          resolve(c.toDataURL("image/png"));
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }, [shape.area]);
+
+  // با تغییر محصول، رنگ یا لایه‌ها، طرح برای نمای واقعی دوباره گرفته می‌شود
+  useEffect(() => {
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      void exportDesign().then((d) => {
+        if (!cancelled) setDesign3d(d);
+      });
+    }, view3d ? 120 : 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [view3d, layers, kind, color, exportDesign]);
+
+  // پیش‌نمایش زنده واقعی (عکس سه‌بعدی کوچک) کنار بوم طراحی
+  useEffect(() => {
+    if (view3d) return;
+    let cancelled = false;
+    import("@/lib/mockup3d/snapshot")
+      .then(({ mockupSnapshot }) => mockupSnapshot(kind, design3d, { color: kind === "mug" ? undefined : color }, 420))
+      .then((u) => {
+        if (!cancelled) setPip(u);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [design3d, kind, color, view3d]);
+
+  /** عکس واقعی سه‌بعدی از طرح فعلی؛ اگر WebGL نبود، خروجی دوبعدی */
+  const realShot = useCallback(
+    async (size: number): Promise<string | null> => {
+      try {
+        const d = await exportDesign();
+        const { mockupSnapshot } = await import("@/lib/mockup3d/snapshot");
+        return await mockupSnapshot(kind, d, { color: kind === "mug" ? undefined : color }, size);
+      } catch {
+        return null;
+      }
+    },
+    [exportDesign, kind, color],
+  );
+
   const download = async () => {
-    const data = await exportImage(1200, "image/png");
+    const data = (await realShot(1440)) ?? (await exportImage(1200, "image/png"));
     if (!data) return;
     const a = document.createElement("a");
     a.href = data;
-    a.download = `chapinik-mockup-${kind}.png`;
+    a.download = `chapinik-mockup-${kind}.${data.startsWith("data:image/webp") ? "webp" : "png"}`;
     a.click();
   };
 
@@ -669,7 +753,7 @@ export function MockupCanvas({
       setNotice("ابتدا یک طرح یا متن روی محصول قرار دهید.");
       return;
     }
-    const preview = (await exportImage(300)) ?? undefined;
+    const preview = (await realShot(360)) ?? (await exportImage(300)) ?? undefined;
     const colorName = shape.colors.find((c) => c.hex === color)?.name ?? color;
     const cmPerUnit = shape.areaCm / shape.area.w;
     const specs = [
@@ -708,7 +792,7 @@ export function MockupCanvas({
     setDrawer(true);
   };
 
-  const designOpacity = kind === "magic-mug" ? heat : 1;
+  const designOpacity = 1;
 
   const renderLayer = (l: Layer) => {
     if (l.type === "image") {
@@ -789,7 +873,7 @@ export function MockupCanvas({
               disabled={future.length === 0}
               className="rounded-lg p-1.5 text-ink-600 transition hover:bg-white disabled:opacity-35"
               title="جلو رفتن (Ctrl+Shift+Z)"
-              aria-label="تکرار مرحله بعد"
+              aria-label="انجام دوباره"
             >
               <Redo2 className="h-4 w-4" />
             </button>
@@ -799,7 +883,7 @@ export function MockupCanvas({
         <div className="relative aspect-square w-full overflow-hidden rounded bg-field">
           <svg
             ref={svgRef}
-            viewBox="0 0 400 400"
+            viewBox={`${shape.area.x - 14} ${shape.area.y - 14} ${shape.area.w + 28} ${shape.area.h + 28}`}
             className="h-full w-full touch-none select-none outline-none"
             onPointerMove={onMove}
             onPointerUp={endDrag}
@@ -815,7 +899,11 @@ export function MockupCanvas({
                 <path d={shape.clip} />
               </clipPath>
             </defs>
-            <ShapeBase kind={kind} color={color} heat={heat} uid={svgUid} />
+            <g data-product>
+              {/* تخته طرح: ناحیه چاپ با رنگ محصول و الگوی شفافیت */}
+              <rect x={shape.area.x - 14} y={shape.area.y - 14} width={shape.area.w + 28} height={shape.area.h + 28} fill="#e9edf3" />
+              <path d={shape.clip} fill={kind === "magic-mug" ? "#ffffff" : color} stroke="rgba(11,22,56,.25)" strokeWidth="0.6" />
+            </g>
             <g clipPath={`url(#${svgUid}-clip)`} opacity={designOpacity}>
               {layers.map((l) => (
                 <g
@@ -828,7 +916,7 @@ export function MockupCanvas({
                 </g>
               ))}
             </g>
-            <ShapeOverlay kind={kind} uid={svgUid} />
+
 
             {/* راهنمای ناحیه چاپ و دستگیره‌ها (در خروجی حذف می‌شوند) */}
             <path data-ui d={shape.clip} fill="none" stroke="#e00a73" strokeOpacity=".45" strokeWidth="1" strokeDasharray="4 4" pointerEvents="none" />
@@ -846,6 +934,32 @@ export function MockupCanvas({
               })()}
           </svg>
 
+          {!view3d && (
+            <button
+              type="button"
+              onClick={() => setView3d(true)}
+              className="absolute bottom-2 left-2 z-10 w-[34%] max-w-[190px] overflow-hidden rounded-2xl border border-white/80 bg-[radial-gradient(circle_at_50%_35%,#ffffff,#dde6f1)] shadow-lift"
+              aria-label="پیش‌نمایش واقعی؛ برای بزرگ‌کردن بزنید"
+            >
+              {pip ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={pip} alt="" className="aspect-square w-full object-contain" />
+              ) : (
+                <span className="grid aspect-square w-full place-items-center text-[11px] text-ink-500">در حال ساخت…</span>
+              )}
+              <span className="block bg-ink-950/80 py-1 text-center text-[11px] font-bold text-white">نمای واقعی</span>
+            </button>
+          )}
+          {view3d && (
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,#f8fafc,#dde6f1)]">
+              <Viewer3D key={kind} kind={kind} src={design3d} color={kind === "mug" ? undefined : color} heat={kind === "magic-mug" ? heat : undefined} className="h-full w-full" />
+            </div>
+          )}
+          <div className="absolute right-2 top-2 z-10 flex gap-1 rounded-full bg-white/85 p-1 text-xs font-bold shadow-soft backdrop-blur" role="tablist" aria-label="نوع نمایش">
+            <button type="button" role="tab" aria-selected={!view3d} onClick={() => setView3d(false)} className={cn("rounded-full px-3 py-1.5", !view3d ? "bg-ink-950 text-white" : "text-ink-700")}>طراحی</button>
+            <button type="button" role="tab" aria-selected={view3d} onClick={() => setView3d(true)} className={cn("rounded-full px-3 py-1.5", view3d ? "bg-ink-950 text-white" : "text-ink-700")}>نمای واقعی سه‌بعدی</button>
+          </div>
+
           {knockingOut && (
             <div className="absolute inset-0 grid place-items-center bg-white/50 backdrop-blur-[2px]">
               <span className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-ink-900">
@@ -855,7 +969,7 @@ export function MockupCanvas({
           )}
 
           {/* افکت بخار ماگ جادویی */}
-          {kind === "magic-mug" && heat > 0.2 && (
+          {view3d && kind === "magic-mug" && heat > 0.2 && (
             <div className="pointer-events-none absolute left-[38%] top-[8%] flex gap-4" aria-hidden>
               {[0, 0.5, 1].map((d) => (
                 <span key={d} className="block h-10 w-2 rounded-full bg-ink-300/60 blur-[2px] animate-steam" style={{ animationDelay: `${d}s` }} />
@@ -872,16 +986,16 @@ export function MockupCanvas({
 
         {kind === "magic-mug" && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded bg-field p-3">
-            <button onClick={() => animateHeat(1)} disabled={heat > 0.98} className="btn !bg-orange-500 !py-2 text-white hover:!bg-orange-600">
-              <Flame className="h-4 w-4" /> تست آب جوش
+            <button onClick={() => { setView3d(true); animateHeat(1); }} disabled={view3d && heat > 0.98} className="btn !bg-orange-500 !py-2 text-white hover:!bg-orange-600">
+              <Flame className="h-4 w-4" /> آزمایش آب جوش
             </button>
-            <button onClick={() => animateHeat(0)} disabled={heat < 0.02} className="btn-ghost !py-2">
+            <button onClick={() => { setView3d(true); animateHeat(0); }} disabled={view3d && heat < 0.02} className="btn-ghost !py-2">
               <Snowflake className="h-4 w-4 text-cyan-600" /> سرد شدن
             </button>
             <div className="mr-auto flex items-center gap-2 text-xs font-semibold text-ink-600">
               دمای ماگ: <span className="font-bold text-ink-900">{faNum(22 + heat * 63)}°C</span>
             </div>
-            <p className="w-full text-[11px] leading-5 text-ink-500">طرح در ماگ سرد مخفی است و با ریختن مایع بالای ۴۵ درجه ظاهر می‌شود.</p>
+            <p className="w-full text-[11px] leading-5 text-ink-500">طرح در ماگ سرد مخفی است و با ریختن مایعی داغ‌تر از ۴۵ درجه ظاهر می‌شود.</p>
           </div>
         )}
       </div>

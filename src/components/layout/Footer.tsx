@@ -14,6 +14,7 @@ const menu = [
 ];
 
 const extra = [
+  { href: "/quick-order", label: "سفارش با یک عکس" },
   { href: "/designs", label: "طرح‌های آماده" },
   { href: "/prices", label: "تعرفه قیمت" },
   { href: "/templates", label: "قالب‌های طراحی" },
